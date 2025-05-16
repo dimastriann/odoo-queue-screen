@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="res_partner_list" model="ir.ui.view">
+        <field name="name">res.partner.list</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field" position="before">
+                <header>
+                    <button name="test_bus_notify" type="object" string="Test Bus Notify" display="always"/>
+                </header>
+            </xpath>
+        </field>
+    </record>
+</odoo>

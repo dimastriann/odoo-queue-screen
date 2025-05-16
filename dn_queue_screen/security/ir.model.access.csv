@@ -1,0 +1,2 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_queue_screen_channel,queue.screen.channel,model_queue_screen_channel,base.group_user,1,1,1,1

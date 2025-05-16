@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <template id="queue_screen_index" name="Queue Screen Display">&lt;!DOCTYPE html&gt;
+        <html>
+            <head>
+                <title>Queue Screen Display</title>
+                <meta http-equiv="x-ua-compatible" content="IE=edge"/>
+                <meta http-equiv="content-type" content="text/html, charset=utf-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no"/>
+                <meta name="apple-mobile-web-app-capable" content="yes"/>
+                <meta name="mobile-web-app-capable" content="yes"/>
+                <meta name="theme-color" content="#6610f2"/>
+                <link type="image/x-icon" rel="shortcut icon" t-att-href="x_icon or '/web/static/img/favicon.ico'"/>
+
+                <script type="text/javascript">
+                    var odoo = <t t-out="json.dumps({
+                        'csrf_token': request.csrf_token(None),
+                        '__session_info__': session_info,
+                        'debug': debug
+                    })"/>;
+                </script>
+
+                <!-- Call the main queue screen assets -->
+                <t t-call-assets="dn_queue_screen.assets_queue_prod"/>
+
+            </head>
+            <body class="queue-screen">
+            </body>
+        </html>
+    </template>
+</odoo>
