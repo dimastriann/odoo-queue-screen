@@ -1,8 +1,20 @@
-#queue-screen {
+body.queue-screen {
     height: 100vh;
 
-    .right-side {
-        box-shadow: 0 0 10px gray;
-        border-radius: 5px;
+    div.content-queue-screen {
+        height: inherit;
+
+        .active-queue {
+            font-size: 3.5rem;
+        }
+
+        .queue-item {
+            font-size: 2.75rem;
+        }
     }
+
+    //.right-side {
+    //    box-shadow: 0 0 10px gray;
+    //    border-radius: 5px;
+    //}
 }

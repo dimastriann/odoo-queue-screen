@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="queue_channel_view_list" model="ir.ui.view">
+        <field name="name">queue.screen.channel.view.list</field>
+        <field name="model">queue.screen.channel</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="responsible_ids" widget="many2many_tags"/>
+                <field name="with_room" optional="hide"/>
+                <field name="queue_padding" optional="show"/>
+                <field name="queue_prefix" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="queue_channel_view_form" model="ir.ui.view">
+        <field name="name">queue.screen.channel.view.form</field>
+        <field name="model">queue.screen.channel</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_open_queue_screen" type="object" class="btn-primary" string="Open Screen"/>
+                    <button name="action_clean_queue" type="object" string="Clean Queue" confirm="Are you sure to clean these queue list ?"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <widget name="web_ribbon" invisible="active" title="Archived" bg_color="text-bg-danger"/>
+                    <group>
+                        <group>
+                            <field name="responsible_ids" widget="many2many_tags"/>
+                            <field name="with_room"/>
+                        </group>
+                        <group>
+                           <field name="queue_padding"/>
+                            <field name="queue_prefix"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page name="queue_record" string="Queue Record">
+                            <field name="queue_record_lines" mode="list,kanban" readonly="0">
+                                <list editable="bottom">
+                                    <field name="name" force_save="1"/>
+                                    <field name="with_room" optional="hide" column_invisible="not parent.with_room" />
+                                    <field name="queue_number" optional="show"/>
+                                    <field name="queue_room" optional="hide"/>
+                                    <field name="state"/>
+                                    <field name="company_id" groups="base.group_multi_company"/>
+                                    <button name="queue_call" type="object" string="Call" icon="fa-phone" class="btn-primary"/>
+                                    <button name="queue_skip" type="object" string="Skip" icon="fa-warning" class="btn-warning"/>
+                                    <button name="queue_done" type="object" string="Done" icon="fa-check" class="btn-success"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page name="ui_config" string="UI Config">
+                            <group>
+                                <group>
+                                    <field name="background_image"/>
+                                    <field name="background_color" widget="color"/>
+                                    <field name="with_banner"/>
+                                    <field name="banner_position" invisible="not with_banner"/>
+                                </group>
+                                <group>
+                                    <field name="background_header_color" widget="color"/>
+                                    <field name="header_font_color" widget="color"/>
+                                    <field name="background_queue_color" widget="color"/>
+                                    <field name="queue_font_color" widget="color"/>
+                                    <field name="background_footer_color" widget="color"/>
+                                    <field name="footer_font_color" widget="color"/>
+                                </group>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_queue_screen_channel" model="ir.actions.act_window">
+        <field name="name">Queue Screen Channel</field>
+        <field name="res_model">queue.screen.channel</field>
+        <field name="view_mode">list,form,kanban</field>
+        <field name="path">queue-screen</field>
+    </record>
+</odoo>

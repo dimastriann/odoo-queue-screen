@@ -2,23 +2,20 @@
 
 {
     "name": "Queue Screen Display",
-    "summary": "Short (1 phrase/line) summary of the module's purpose",
+    "summary": "Queue Screen Display",
     "description": """Long description of module's purpose""",
     "author": "dimastriann",
     "website": "https://github.com/dimastriann",
-    # Categories can be used to filter modules in modules listing
-    # Check https://github.com/odoo/odoo/blob/15.0/odoo/addons/base/data/ir_module_category_data.xml
-    # for the full list
     "category": "Queue Screen",
     "version": "18.0.1.0.0",
-    "license": "LGPL-3",
-    # any module necessary for this one to work correctly
+    "license": "OPL-1",
     "depends": ["bus"],
-    # always loaded
     "data": [
-        'security/ir.model.access.csv',
-        "views/views.xml",
+        "security/ir.model.access.csv",
         "views/queue_screen_index.xml",
+        "views/queue_channel_views.xml",
+        "views/queue_record_views.xml",
+        "views/menuitems.xml",
     ],
     "assets": {
         "dn_queue_screen.assets_base": [
@@ -45,6 +42,7 @@
             ("include", "dn_queue_screen.assets_base"),
             # Queue App Components
             "dn_queue_screen/static/src/queue/queue_app.js",
+            "dn_queue_screen/static/src/queue/queue_screen.scss",
             "dn_queue_screen/static/src/queue/queue_app.xml",
         ],
         "dn_queue_screen.assets_queue_prod": [

@@ -1,49 +1,50 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <templates>
     <t t-name="dn_queue_screen.QueueScreen">
-        <header class="d-flex justify-content-lg-between align-items-center bg-black text-white py-2 px-5">
-            <div>
-                <strong>Company Name</strong><br/>
-                1234 Main Street, City, Country
-            </div>
-            <div class="d-flex align-items-center gap-3">
-                <div class="clock" id="clock">
-                    <t t-out="state.clock"/>
+        <div class="content-queue-screen" t-att-style="'background-color: ' + bgScreenColor">
+            <header class="d-flex justify-content-lg-between align-items-center py-2 px-5"
+                    t-att-style="headerStyle">
+                <div>
+                    <strong>Company Name</strong><br/>
+                    1234 Main Street, City, Country
                 </div>
-                <i class="fas fa-moon theme-toggle" id="themeToggle" title="Toggle theme"></i>
-            </div>
-        </header>
+                <div class="d-flex align-items-center gap-3">
+                    <div class="clock" id="clock">
+                        <t t-out="state.clock"/>
+                    </div>
+                </div>
+            </header>
 
-        <main class="container-fluid mt-2 mb-5">
-            <div class="row">
-                <div class="col-md-7 banner-area">
-                    <video autoplay="" muted="" loop="">
-                        <source src="" type="video/mp4"/>
-                        Your browser does not support the video tag.
-                    </video>
-                </div>
-                <div class="col-md-5 d-flex flex-column">
-                    <div class="active-queue mb-4 text-center">
-                        <div class="p-3 shadow rounded-3">
-                            <span t-out="state.activeQueue.name">0000</span>
+            <main class="container-fluid mt-2 mb-5">
+                <div class="row">
+                    <div class="col-md-7 banner-area">
+                        <video autoplay="" muted="" loop="">
+                            <source src="" type="video/mp4"/>
+                            Your browser does not support the video tag.
+                        </video>
+                    </div>
+                    <div class="col-md-5 d-flex flex-column">
+                        <div class="mb-4 text-center">
+                            <div class="active-queue p-3 shadow rounded-3 font-bold bg-white h1">
+                                <span t-out="state.activeQueue.name">0000</span>
+                            </div>
+                        </div>
+                        <div class="row row-cols-2 g-3" id="queueList">
+                            <t t-foreach="state.queueList" t-as="queue" t-key="queue.id">
+                                <div class="col" t-on-click="() => this.state.activeQueue = queue">
+                                    <div class="queue-item p-4 mb-1 shadow bg-white rounded-3 font-bold h1">
+                                        <t t-out="queue.name"/>
+                                    </div>
+                                </div>
+                            </t>
                         </div>
                     </div>
-                    <div class="row row-cols-2 g-3" id="queueList">
-                        <t t-foreach="state.queueList" t-as="queue" t-key="queue.id">
-                            <div class="col" t-on-click="() => this.state.activeQueue = queue">
-                                <div class="queue-item p-4 mb-1 shadow bg-white rounded-3">
-                                    <t t-out="queue.name"/>
-                                </div>
-                            </div>
-                        </t>
-                    </div>
                 </div>
-            </div>
-        </main>
+            </main>
 
-        <footer class="text-white bg-dark p-3 text-center fixed-bottom">
-            <i class="fa-regular fa-copyright"></i> 2025 Company Name
-        </footer>
-
+            <footer class="p-3 text-center fixed-bottom" t-att-style="footerStyle">
+                <i class="fa-regular fa-copyright"></i> 2025 Company Name
+            </footer>
+        </div>
     </t>
 </templates>

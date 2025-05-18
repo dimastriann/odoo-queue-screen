@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="queue_record_view_list" model="ir.ui.view">
+        <field name="name">queue.screen.record.view.list</field>
+        <field name="model">queue.screen.record</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="with_room" optional="hide"/>
+                <field name="queue_number" optional="show"/>
+                <field name="queue_room" optional="hide"/>
+                <field name="state"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+</odoo>

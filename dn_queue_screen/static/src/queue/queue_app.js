@@ -1,19 +1,23 @@
 import {Component, useState, onMounted, onWillUnmount, onWillStart} from "@odoo/owl";
 import {useService} from "@web/core/utils/hooks";
+import {session} from "@web/session";
 
 
 export class QueueScreen extends Component {
     setup() {
         super.setup();
         this.busService = useService("bus_service");
+        // this.channelId = session.channel_id;
+        this.queueChannel = session.access_token;
+        this.notificationTypes = ["queue_call", "queue_skip", "queue_done"];
         this.state = useState({
             queueList: [],
             clock: this.timeNow,
             activeQueue: {}
         })
-        getOnNotified(this.busService, "queue.screen.channel")(
-            "update_queue_screen", this.updateQueueList.bind(this),
-        )
+        // getOnNotified(this.busService, this.queueChannel)(
+        //     "update_queue_screen", this.updateQueueList.bind(this),
+        // )
 
         onWillStart(this.onWillStart);
         onMounted(this.onMounted);
@@ -24,7 +28,35 @@ export class QueueScreen extends Component {
         return new Date().toLocaleTimeString("id-ID").replace(/\./g, ":");
     }
 
+    get actionQueueMap(){
+        return {
+            queue_call: this.actionQueueCall.bind(this),
+            queue_skip: this.actionQueueSkip.bind(this),
+            queue_done: this.actionQueueDone.bind(this),
+        }
+    }
+
+    // Getter for UI config
+    get bgScreenColor(){
+        return session.background_color || "#ffffff";
+    }
+
+    get headerStyle(){
+        const {header_font_color="#ffffff", background_header_color = "#000000"} = session;
+        return `background-color: ${background_header_color}; color: ${header_font_color}`;
+    }
+
+    get footerStyle(){
+        const {footer_font_color="#ffffff", background_footer_color = "#000000"} = session;
+        return `background-color: ${background_footer_color}; color: ${footer_font_color}`;
+    }
+
     async onWillStart() {
+        await this.busService.addChannel(this.queueChannel);
+        this.notificationTypes.forEach((notification) => {
+            const callback = this.actionQueueMap[notification];
+            this.busService.subscribe(`${this.queueChannel}-${notification}`, callback)
+        })
         this.state.queueList = [
             {id: 1, name: "A001"},
             {id: 2, name: "A002"},
@@ -32,18 +64,9 @@ export class QueueScreen extends Component {
             {id: 4, name: "A004"},
             {id: 5, name: "A005"},
             {id: 6, name: "A006"},
-            // {id: 7, name: "A007"},
-            // {id: 8, name: "A008"},
-            // {id: 9, name: "A009"},
-            // {id: 10, name: "A010"},
-            // {id: 11, name: "A011"},
-            // {id: 12, name: "A012"},
+            {id: 7, name: "A007"},
+            {id: 8, name: "A008"},
         ]
-        // await this.busService.addChannel("queue.screen.channel");
-        // this.busService.subscribe("queue.screen.channel/1", (payload) => {
-        //     console.info("this", this)
-        //     console.info("payload", payload)
-        // })
         return Promise.resolve();
     }
 
@@ -59,8 +82,19 @@ export class QueueScreen extends Component {
         this.state.clock = this.timeNow;
     }
 
-    updateQueueList(payload){
-        this.state.queueList.push(payload);
+    actionQueueCall(payload){
+        console.info("payload call", payload);
+        // this.state.queueList.unshift(payload);
+        const audio = new Audio("/point_of_sale/static/src/sounds/notification.mp3")
+        audio.play()
+    }
+
+    actionQueueSkip(payload){
+        console.info("payload skip", payload)
+    }
+
+    actionQueueDone(payload){
+        console.info("payload done", payload)
     }
 }
 
