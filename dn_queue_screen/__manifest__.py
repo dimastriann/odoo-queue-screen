@@ -3,12 +3,12 @@
 {
     "name": "Queue Screen Display",
     "summary": "Queue Screen Display",
-    "description": """Long description of module's purpose""",
+    "description": """Queue Screen Display""",
     "author": "dimastriann",
-    "website": "https://github.com/dimastriann",
+    "website": "https://github.com/dimastriann/odoo-queue-screen",
     "category": "Queue Screen",
     "version": "19.0.1.0.0",
-    "license": "OPL-1",
+    "license": "LGPL-3",
     "depends": ["bus"],
     "data": [
         "security/ir.model.access.csv",
@@ -33,8 +33,12 @@
             ("remove", "web/static/src/core/browser/router.js"),
             ("remove", "web/static/src/core/debug/**/*"),
             "bus/static/src/services/bus_service.js",
+            "bus/static/src/services/worker_service.js",
             "bus/static/src/bus_parameters_service.js",
             "bus/static/src/multi_tab_service.js",
+            "bus/static/src/legacy_multi_tab_service.js",
+            "bus/static/src/multi_tab_shared_worker_service.js",
+            "bus/static/src/multi_tab_fallback_service.js",
             "bus/static/src/workers/*",
         ],
         "dn_queue_screen._assets_queue": [

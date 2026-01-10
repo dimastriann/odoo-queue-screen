@@ -15,9 +15,6 @@ export class QueueScreen extends Component {
             clock: this.timeNow,
             activeQueue: {}
         })
-        // getOnNotified(this.busService, this.queueChannel)(
-        //     "update_queue_screen", this.updateQueueList.bind(this),
-        // )
 
         onWillStart(this.onWillStart);
         onMounted(this.onMounted);
@@ -57,16 +54,16 @@ export class QueueScreen extends Component {
             const callback = this.actionQueueMap[notification];
             this.busService.subscribe(`${this.queueChannel}-${notification}`, callback)
         })
-        this.state.queueList = [
-            {id: 1, name: "A001"},
-            {id: 2, name: "A002"},
-            {id: 3, name: "A003"},
-            {id: 4, name: "A004"},
-            {id: 5, name: "A005"},
-            {id: 6, name: "A006"},
-            {id: 7, name: "A007"},
-            {id: 8, name: "A008"},
-        ]
+        // this.state.queueList = [
+        //     {id: "1_demo", name: "A001"},
+        //     {id: "2_demo", name: "A002"},
+        //     {id: "3_demo", name: "A003"},
+        //     {id: "4_demo", name: "A004"},
+        //     {id: "5_demo", name: "A005"},
+        //     {id: "6_demo", name: "A006"},
+        //     {id: "7_demo", name: "A007"},
+        //     {id: "8_demo", name: "A008"},
+        // ]
         return Promise.resolve();
     }
 
@@ -84,28 +81,45 @@ export class QueueScreen extends Component {
 
     actionQueueCall(payload){
         console.info("payload call", payload);
-        // this.state.queueList.unshift(payload);
+        if (!this.checkQueueExists(payload)) {
+            this.state.queueList.unshift(payload);
+        } else {
+            this.removeQueue(payload);
+            this.state.queueList.unshift(payload);
+        }
+        if (this.state.queueList.length >= 7){
+            this.state.queueList.pop();
+        }
         const audio = new Audio("/point_of_sale/static/src/sounds/notification.mp3")
         audio.play()
     }
 
     actionQueueSkip(payload){
         console.info("payload skip", payload)
+        if (!this.checkQueueExists(payload)) {
+            return null;
+        }
+        this.removeQueue(payload);
+        this.state.queueList.push(payload);
     }
 
     actionQueueDone(payload){
         console.info("payload done", payload)
+        if(!this.checkQueueExists(payload)) {
+            return null;
+        }
+        return this.removeQueue(payload);
+    }
+
+    removeQueue(payload){
+        const payloadIndex = this.state.queueList.findIndex(queue => queue.id === payload.id);
+        this.state.queueList.splice(payloadIndex, 1);
+    }
+
+    checkQueueExists(payload){
+        return this.state.queueList.find(q => q.id === payload.id);
     }
 }
 
 QueueScreen.template = "dn_queue_screen.QueueScreen";
-
-// Add Channel and Subscribe
-export function getOnNotified(bus, channel) {
-    if (!channel || typeof channel !== "string") {
-        return () => false;
-    }
-
-    bus.addChannel(channel);
-    return (notif, callback) => bus.subscribe(`${channel}-${notif}`, callback);
-}
+QueueScreen.props = {description: {type: String, optional: true}};

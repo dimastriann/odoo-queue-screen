@@ -28,4 +28,219 @@
             </body>
         </html>
     </template>
+
+    <!-- Queue Screen Template -->
+        <template id="queue_screen_template" name="Advanced Queue Screen">
+            <t t-call="web.layout">
+                <t t-set="head">
+                    <style>
+                        :root {
+                            --primary: <t t-esc="config_primary_color or '#00ffcc'"/>;
+                            --bg-dark: #0f172a;
+                            --bg-light: #f8fafc;
+                            --text-dark: #e2e8f0;
+                            --text-light: #1e293b;
+                            --card-bg-dark: rgba(255,255,255,0.08);
+                            --card-bg-light: rgba(0,0,0,0.05);
+                        }
+
+                        [data-theme="dark"] {
+                            --bg: var(--bg-dark);
+                            --text: var(--text-dark);
+                            --card-bg: var(--card-bg-dark);
+                        }
+                        [data-theme="light"] {
+                            --bg: var(--bg-light);
+                            --text: var(--text-light);
+                            --card-bg: var(--card-bg-light);
+                        }
+
+                        html, body { height: 100%; margin: 0; overflow: hidden; font-family: 'Segoe UI', sans-serif; }
+                        body { background: var(--bg); color: var(--text); transition: background 0.5s; }
+
+                        .queue-container { display: flex; height: 100vh; }
+
+                        .left-banner { flex: 1; position: relative; overflow: hidden; background: #000; }
+                        .left-banner video, .left-banner img { width: 100%; height: 100%; object-fit: cover; }
+
+                        .right-queue { flex: 1.3; display: flex; flex-direction: column; background: linear-gradient(135deg, var(--bg), color-mix(in srgb, var(--primary) 20%, var(--bg))); }
+
+                        .header, .footer {
+                            padding: 15px 30px;
+                            background: rgba(0,0,0,0.6);
+                            text-align: center;
+                            font-size: 2.2rem;
+                            font-weight: bold;
+                            backdrop-filter: blur(10px);
+                        }
+                        .clock { font-size: 2.5rem; color: var(--primary); font-weight: bold; }
+
+                        .content { flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+
+                        .active-queue {
+                            background: color-mix(in srgb, var(--primary) 25%, black);
+                            color: white;
+                            border-radius: 20px;
+                            padding: 40px;
+                            text-align: center;
+                            font-size: 5rem;
+                            font-weight: bold;
+                            border: 4px solid var(--primary);
+                            box-shadow: 0 0 40px color-mix(in srgb, var(--primary) 50%, transparent);
+                            animation: glow 2s infinite alternate;
+                        }
+                        @keyframes glow {
+                            0%, 100% { box-shadow: 0 0 40px color-mix(in srgb, var(--primary) 50%, transparent); }
+                            50% { box-shadow: 0 0 60px var(--primary); }
+                        }
+
+                        .queue-grid {
+                            display: grid;
+                            grid-template-columns: repeat(5, 1fr);
+                            gap: 16px;
+                            flex: 1;
+                        }
+                        .queue-card {
+                            background: var(--card-bg);
+                            border: 2px solid color-mix(in srgb, var(--primary) 30%, transparent);
+                            border-radius: 16px;
+                            padding: 20px;
+                            text-align: center;
+                            font-size: 2.4rem;
+                            font-weight: bold;
+                            backdrop-filter: blur(8px);
+                            transition: all 0.4s;
+                        }
+                        .queue-card.called {
+                            animation: pulseRed 1.8s infinite;
+                            border-color: #ff3366;
+                            background: rgba(255, 51, 102, 0.25);
+                            transform: scale(1.08);
+                        }
+                        @keyframes pulseRed {
+                            0% { box-shadow: 0 0 0 0 rgba(255, 51, 102, 0.8); }
+                            70% { box-shadow: 0 0 0 25px rgba(255, 51, 102, 0); }
+                            100% { box-shadow: 0 0 0 0 rgba(255, 51, 102, 0); }
+                        }
+                    </style>
+                </t>
+
+                <!-- Main Layout -->
+                <div class="queue-container" t-att-data-theme="theme or 'dark'">
+
+                    <div class="header">
+                        QUEUE DISPLAY
+                        <div class="clock" id="clock"></div>
+                    </div>
+                    <!-- Left: Banner -->
+                    <div class="left-banner">
+                        <t t-if="banner_video">
+                            <video autoplay="" loop="" muted="" playsinline="">
+                                <source t-att-src="banner_video" type="video/mp4"/>
+                            </video>
+                        </t>
+                        <t t-elif="banner_image">
+                            <img t-att-src="banner_image"/>
+                        </t>
+                    </div>
+
+                    <!-- Right: Queue -->
+                    <div class="right-queue">
+                        <div class="content">
+
+                            <!-- Now Serving -->
+                            <div class="active-queue" id="active-card">
+                                <t t-if="active_queue">
+                                    <div style="font-size:2rem; margin-bottom:10px;">NOW SERVING</div>
+                                    <div t-esc="active_queue.token_number"/>
+                                    <div style="font-size:2rem; margin-top:15px; opacity:0.9;">
+                                        Counter <t t-esc="active_queue.counter_id.name"/>
+                                    </div>
+                                </t>
+                                <t t-else="">
+                                    <div style="font-size:2rem;">NOW SERVING</div>
+                                    <div style="font-size:4rem; margin-top:20px;">—</div>
+                                </t>
+                            </div>
+
+                            <!-- Waiting Queue (10 cards) -->
+                            <div class="queue-grid">
+                                <t t-foreach="waiting_queues or []" t-as="queue">
+                                    <div class="queue-card"
+                                         t-att-class="'queue-card called' if queue.is_called else 'queue-card'"
+                                         t-att-data-id="queue.id">
+                                        <div t-esc="queue.token_number"/>
+                                        <small style="font-size:1rem; opacity:0.8;">
+                                            <t t-esc="queue.counter_id.name or '—'"/>
+                                        </small>
+                                    </div>
+                                </t>
+                                <t t-foreach="range((waiting_queues and len(waiting_queues)) or 0, 10)" t-as="i">
+                                    <div class="queue-card" style="opacity:0.2;">—</div>
+                                </t>
+                            </div>
+                        </div>
+
+                        <div class="footer">
+                            Thank You for Your Patience • <t t-esc="company_name"/>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Audio Element (hidden) -->
+                <audio id="call-sound" preload="auto">
+                    <source t-att-src="call_sound or '/queue_screen/static/src/sound/call.mp3'" type="audio/mpeg"/>
+                    <source t-att-src="call_sound or '/queue_screen/static/src/sound/call.wav'" type="audio/wav"/>
+                </audio>
+
+                <!-- JavaScript: Clock + Sound + Theme + Auto-refresh -->
+                <script>
+                    // Real-time Clock
+                    function updateClock() {
+                        const now = new Date();
+                        const options = {
+                            weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+                            hour: '2-digit', minute: '2-digit', second: '2-digit'
+                        };
+                        document.getElementById('clock').textContent = now.toLocaleString('en-US', options);
+                    }
+                    updateClock();
+                    setInterval(updateClock, 1000);
+
+                    // Play sound when active queue changes
+                    let lastActiveId = null;
+                    const sound = document.getElementById('call-sound');
+
+                    function checkForNewCall() {
+                        const activeCard = document.getElementById('active-card');
+                        const currentId = activeCard.dataset.activeId || null;
+
+                        if (currentId &amp;&amp; currentId !== lastActiveId) {
+                            sound.currentTime = 0;
+                            sound.play().catch(e => console.log("Sound play failed:", e));
+                            lastActiveId = currentId;
+
+                            // Optional: flash screen
+                            document.body.style.transition = 'background 0.3s';
+                            document.body.style.background = 'rgba(255,255,102,0.2)';
+                            setTimeout(() => {
+                                document.body.style.background = '';
+                            }, 500);
+                        }
+                    }
+
+                    // Initial check + every 3 seconds (or use WebSocket for real-time)
+                    checkForNewCall();
+                    setInterval(checkForNewCall, 3000);
+
+                    // Auto-detect system theme
+                    if (!localStorage.getItem('queue-theme')) {
+                        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                        document.documentElement.dataset.theme = prefersDark ? 'dark' : 'light';
+                    } else {
+                        document.documentElement.dataset.theme = localStorage.getItem('queue-theme');
+                    }
+                </script>
+            </t>
+        </template>
 </odoo>
