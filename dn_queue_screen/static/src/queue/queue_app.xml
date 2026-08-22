@@ -1,49 +1,71 @@
-<?xml version="1.0" encoding="UTF-8" ?>
-<templates>
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
     <t t-name="dn_queue_screen.QueueScreen">
-        <div class="content-queue-screen" t-att-style="'background-color: ' + bgScreenColor">
-            <header class="d-flex justify-content-lg-between align-items-center py-2 px-5"
-                    t-att-style="headerStyle">
-                <div>
-                    <strong>Company Name</strong><br/>
-                    1234 Main Street, City, Country
+        <div class="queue-display" t-att-style="screenStyle">
+            <header class="queue-display__header">
+                <div class="queue-display__identity">
+                    <span class="queue-display__company" t-out="companyName"/>
+                    <h1 class="queue-display__title" t-out="channelName"/>
                 </div>
-                <div class="d-flex align-items-center gap-3">
-                    <div class="clock" id="clock">
-                        <t t-out="state.clock"/>
-                    </div>
-                </div>
+                <time class="queue-display__clock"
+                      aria-label="Current time"
+                      t-att-datetime="currentDateTime"
+                      t-out="state.clock"/>
+                <button t-if="!state.audioEnabled"
+                        class="queue-display__sound-button"
+                        type="button"
+                        t-on-click="enableNotificationSound">
+                    <i class="fa fa-volume-up" aria-hidden="true"/>
+                    Enable sound
+                </button>
             </header>
 
-            <main class="container-fluid mt-2 mb-5">
-                <div class="row">
-                    <div class="col-md-7 banner-area">
-                        <video autoplay="" muted="" loop="">
-                            <source src="" type="video/mp4"/>
-                            Your browser does not support the video tag.
-                        </video>
+            <main class="queue-display__main">
+                <section class="queue-display__now"
+                         aria-labelledby="now-serving-heading"
+                         aria-live="assertive"
+                         aria-atomic="true">
+                    <h2 class="queue-display__label" id="now-serving-heading">Now serving</h2>
+                    <strong class="queue-display__active-number"
+                            t-out="state.activeQueue.name || '—'"/>
+                    <p t-if="withRoom and state.activeQueue.room !== undefined and state.activeQueue.room !== false"
+                       class="queue-display__room">
+                        Counter <span t-out="state.activeQueue.room"/>
+                    </p>
+                    <p t-else="" class="queue-display__room queue-display__room--empty">
+                        Please wait for your number
+                    </p>
+                </section>
+
+                <section class="queue-display__history" aria-labelledby="recent-calls-heading">
+                    <div class="queue-display__section-heading">
+                        <h2 class="queue-display__label" id="recent-calls-heading">Recent calls</h2>
+                        <span class="queue-display__count">
+                            <t t-out="state.queueList.length"/> shown
+                        </span>
                     </div>
-                    <div class="col-md-5 d-flex flex-column">
-                        <div class="mb-4 text-center">
-                            <div class="active-queue p-3 shadow rounded-3 font-bold bg-white h1">
-                                <span t-out="state.activeQueue.name">0000</span>
-                            </div>
-                        </div>
-                        <div class="row row-cols-2 g-3" id="queueList">
-                            <t t-foreach="state.queueList" t-as="queue" t-key="queue.id">
-                                <div class="col" t-on-click="() => this.state.activeQueue = queue">
-                                    <div class="queue-item p-4 mb-1 shadow bg-white rounded-3 font-bold h1">
-                                        <t t-out="queue.name"/>
-                                    </div>
-                                </div>
-                            </t>
-                        </div>
-                    </div>
-                </div>
+                    <ol t-if="state.queueList.length"
+                        class="queue-display__list"
+                        aria-label="Recently called queue numbers">
+                        <t t-foreach="state.queueList" t-as="queue" t-key="queue.id">
+                            <li class="queue-display__queue-card"
+                                t-att-class="queue.id === state.activeQueue.id ? 'queue-display__queue-card queue-display__queue-card--active' : 'queue-display__queue-card'">
+                                <span class="queue-display__queue-number" t-out="queue.name"/>
+                                <span t-if="withRoom and queue.room !== undefined and queue.room !== false"
+                                      class="queue-display__queue-room">
+                                    Counter <t t-out="queue.room"/>
+                                </span>
+                            </li>
+                        </t>
+                    </ol>
+                    <p t-else="" class="queue-display__empty">No recent calls</p>
+                </section>
             </main>
 
-            <footer class="p-3 text-center fixed-bottom" t-att-style="footerStyle">
-                <i class="fa-regular fa-copyright"></i> 2025 Company Name
+            <footer class="queue-display__footer">
+                <span>Thank you for your patience</span>
+                <span aria-hidden="true">•</span>
+                <span>© <t t-out="currentYear"/> <t t-out="companyName"/></span>
             </footer>
         </div>
     </t>

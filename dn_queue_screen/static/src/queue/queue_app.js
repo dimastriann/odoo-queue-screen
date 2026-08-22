@@ -24,6 +24,7 @@ export class QueueScreen extends Component {
             queueList: session.queue_list || [],
             clock: this.timeNow,
             activeQueue: session.active_queue || {},
+            audioEnabled: false,
         });
 
         onWillStart(() => this.onWillStart());
@@ -33,6 +34,26 @@ export class QueueScreen extends Component {
 
     get timeNow() {
         return new Date().toLocaleTimeString("id-ID").replace(/\./g, ":");
+    }
+
+    get currentDateTime() {
+        return new Date().toISOString();
+    }
+
+    get currentYear() {
+        return new Date().getFullYear();
+    }
+
+    get channelName() {
+        return session.channel_name || "Queue display";
+    }
+
+    get companyName() {
+        return session.company_name || "";
+    }
+
+    get withRoom() {
+        return Boolean(session.with_room);
     }
 
     get actionQueueMap() {
@@ -45,24 +66,25 @@ export class QueueScreen extends Component {
         };
     }
 
-    get bgScreenColor() {
-        return session.background_color || "#ffffff";
-    }
-
-    get headerStyle() {
+    get screenStyle() {
         const {
+            background_color = "#f4f6f8",
+            background_queue_color = "#ffffff",
+            queue_font_color = "#17202a",
+            background_header_color = "#111827",
             header_font_color = "#ffffff",
-            background_header_color = "#000000",
-        } = session;
-        return `background-color: ${background_header_color}; color: ${header_font_color}`;
-    }
-
-    get footerStyle() {
-        const {
+            background_footer_color = "#111827",
             footer_font_color = "#ffffff",
-            background_footer_color = "#000000",
         } = session;
-        return `background-color: ${background_footer_color}; color: ${footer_font_color}`;
+        return [
+            `--queue-screen-background: ${background_color}`,
+            `--queue-card-background: ${background_queue_color}`,
+            `--queue-font-color: ${queue_font_color}`,
+            `--queue-header-background: ${background_header_color}`,
+            `--queue-header-color: ${header_font_color}`,
+            `--queue-footer-background: ${background_footer_color}`,
+            `--queue-footer-color: ${footer_font_color}`,
+        ].join("; ");
     }
 
     async onWillStart() {
@@ -83,6 +105,7 @@ export class QueueScreen extends Component {
 
     onWillUnmount() {
         clearInterval(this.clockInterval);
+        this.audioContext?.close();
         for (const [notificationType, callback] of this.subscriptions) {
             this.busService.unsubscribe(notificationType, callback);
         }
@@ -128,13 +151,29 @@ export class QueueScreen extends Component {
         applyQueueEvent(this.state, "queue_reset", payload, this.historyLimit);
     }
 
-    playNotificationSound() {
+    async enableNotificationSound() {
         try {
             const AudioContext = window.AudioContext || window.webkitAudioContext;
             if (!AudioContext) {
                 return;
             }
-            const audioContext = new AudioContext();
+            this.audioContext ||= new AudioContext();
+            await this.audioContext.resume();
+            this.state.audioEnabled = this.audioContext.state === "running";
+            if (this.state.audioEnabled) {
+                this.playNotificationSound();
+            }
+        } catch {
+            this.state.audioEnabled = false;
+        }
+    }
+
+    playNotificationSound() {
+        const audioContext = this.audioContext;
+        if (!this.state.audioEnabled || audioContext?.state !== "running") {
+            return;
+        }
+        try {
             const oscillator = audioContext.createOscillator();
             const gain = audioContext.createGain();
             oscillator.frequency.setValueAtTime(880, audioContext.currentTime);
@@ -142,11 +181,10 @@ export class QueueScreen extends Component {
             gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.3);
             oscillator.connect(gain);
             gain.connect(audioContext.destination);
-            oscillator.addEventListener("ended", () => audioContext.close(), { once: true });
             oscillator.start();
             oscillator.stop(audioContext.currentTime + 0.3);
         } catch {
-            // Browsers may block audio until the display receives user input.
+            this.state.audioEnabled = false;
         }
     }
 }
