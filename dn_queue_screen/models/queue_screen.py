@@ -1,16 +1,39 @@
-from odoo import api, fields, models, _
-from odoo.exceptions import ValidationError
+"""Queue record model and lifecycle operations."""
+
+from odoo import api, fields, models
+from odoo.exceptions import UserError
 
 
 class QueueChannelRecord(models.Model):
+    """Represent one numbered entry in a queue channel."""
+
     _name = "queue.screen.record"
     _description = "Queue Record/Line"
+    _order = "id desc"
 
-    name = fields.Char(string="Queue Name", required=True, compute="_compute_queue_name", store=True)
+    _queue_number_positive = models.Constraint(
+        "CHECK(queue_number > 0)",
+        "Queue number must be greater than zero.",
+    )
+    _queue_number_unique = models.Constraint(
+        "UNIQUE(queue_channel_id, queue_number)",
+        "Queue number must be unique within a channel.",
+    )
+    _queue_room_positive = models.Constraint(
+        "CHECK(queue_room IS NULL OR queue_room >= 0)",
+        "Room or counter number cannot be negative.",
+    )
+
+    name = fields.Char(
+        string="Queue Name",
+        required=True,
+        compute="_compute_queue_name",
+        store=True,
+        precompute=True,
+    )
     company_id = fields.Many2one(related="queue_channel_id.company_id", store=True)
     queue_channel_id = fields.Many2one(
         comodel_name="queue.screen.channel",
-        string="Queue Channel",
         required=True,
         ondelete="cascade",
         index=True,
@@ -23,16 +46,21 @@ class QueueChannelRecord(models.Model):
             ("done", "Done"),
             ("cancel", "Cancel"),
         ],
-        default="in_queue"
+        default="in_queue",
+        required=True,
+        index=True,
+        readonly=True,
     )
     with_room = fields.Boolean(related="queue_channel_id.with_room", store=True)
-    queue_number = fields.Integer(required=True)
+    queue_number = fields.Integer(required=True, index=True)
     queue_room = fields.Integer()
+    called_at = fields.Datetime(readonly=True, copy=False)
+    completed_at = fields.Datetime(readonly=True, copy=False)
 
     @api.depends(
         "queue_number",
         "queue_channel_id.queue_prefix",
-        "queue_channel_id.queue_padding"
+        "queue_channel_id.queue_padding",
     )
     def _compute_queue_name(self):
         for record in self:
@@ -41,36 +69,67 @@ class QueueChannelRecord(models.Model):
             prefix = channel_id.queue_prefix or ""
             record.name = f"{prefix}{record.queue_number:0{padding}d}"
 
+    def _get_notification_payload(self):
+        self.ensure_one()
+        return {
+            "id": self.id,
+            "name": self.name,
+            "number": self.queue_number,
+            "room": self.queue_room,
+            "state": self.state,
+        }
+
+    def _transition_to(self, target_state):
+        allowed_sources = {
+            "on_call": {"in_queue", "on_call", "skip"},
+            "skip": {"on_call"},
+            "done": {"on_call"},
+            "cancel": {"in_queue", "on_call", "skip"},
+        }
+        notification_types = {
+            "on_call": "queue_call",
+            "skip": "queue_skip",
+            "done": "queue_done",
+            "cancel": "queue_cancel",
+        }
+        for record in self:
+            record.queue_channel_id._check_responsible_user()
+            if record.state not in allowed_sources.get(target_state, set()):
+                raise UserError(
+                    record.env._(
+                        "Queue %(queue)s cannot move from %(from_state)s to "
+                        "%(to_state)s.",
+                        queue=record.display_name,
+                        from_state=record.state,
+                        to_state=target_state,
+                    ),
+                )
+
+            values = {"state": target_state}
+            if target_state == "on_call":
+                values.update(called_at=fields.Datetime.now(), completed_at=False)
+            elif target_state in {"done", "cancel"}:
+                values["completed_at"] = fields.Datetime.now()
+
+            record.write(values)
+            record.queue_channel_id._screen_notify(
+                notification_types[target_state],
+                record._get_notification_payload(),
+            )
+        return True
+
     def queue_call(self):
-        return self.queue_channel_id._screen_notify(
-            "queue_call",
-            {
-                "id": self.id,
-                "name": self.name,
-                "number": self.queue_number,
-                "room": self.queue_room,
-            }
-        )
+        """Call or recall the selected queue records."""
+        return self._transition_to("on_call")
 
     def queue_skip(self):
-        return self.queue_channel_id._screen_notify(
-            "queue_skip",
-            {
-                "id": self.id,
-                "name": self.name,
-                "number": self.queue_number,
-                "room": self.queue_room,
-            }
-        )
+        """Skip queue records that are currently being called."""
+        return self._transition_to("skip")
 
     def queue_done(self):
-        return self.queue_channel_id._screen_notify(
-            "queue_done",
-            {
-                "id": self.id,
-                "name": self.name,
-                "number": self.queue_number,
-                "room": self.queue_room,
-            }
-        )
+        """Complete queue records that are currently being called."""
+        return self._transition_to("done")
 
+    def queue_cancel(self):
+        """Cancel active, called, or skipped queue records."""
+        return self._transition_to("cancel")
