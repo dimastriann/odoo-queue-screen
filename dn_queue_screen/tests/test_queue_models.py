@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from psycopg2 import IntegrityError
 
+from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import TransactionCase, tagged
 
@@ -77,6 +78,15 @@ class TestQueueModels(TransactionCase):
                 },
             )
 
+    def test_queue_history_limit_range(self):
+        with self.assertRaises(IntegrityError), self.cr.savepoint():
+            self.env["queue.screen.channel"].create(
+                {
+                    "name": "Invalid History Limit",
+                    "queue_history_limit": 21,
+                },
+            )
+
     def test_queue_lifecycle(self):
         with self._patch_notifications() as notify:
             self.assertTrue(self.queue.queue_call())
@@ -113,6 +123,41 @@ class TestQueueModels(TransactionCase):
         self.assertTrue(self.channel.action_regenerate_access_token())
         self.assertNotEqual(self.channel.access_token, previous_token)
         self.assertEqual(len(self.channel.access_token), 32)
+
+    def test_screen_data_restores_recent_and_active_queues(self):
+        older_call = fields.Datetime.subtract(fields.Datetime.now(), minutes=2)
+        newer_call = fields.Datetime.subtract(fields.Datetime.now(), minutes=1)
+        records = self.env["queue.screen.record"].create(
+            [
+                {
+                    "queue_channel_id": self.channel.id,
+                    "queue_number": 2,
+                    "state": "on_call",
+                    "called_at": older_call,
+                },
+                {
+                    "queue_channel_id": self.channel.id,
+                    "queue_number": 3,
+                    "state": "skip",
+                    "called_at": newer_call,
+                },
+                {
+                    "queue_channel_id": self.channel.id,
+                    "queue_number": 4,
+                    "state": "done",
+                    "called_at": fields.Datetime.now(),
+                },
+            ],
+        )
+
+        data = self.channel._get_queue_screen_data()
+
+        self.assertEqual(data["active_queue"]["id"], records[0].id)
+        self.assertEqual(
+            [queue["id"] for queue in data["queue_list"]],
+            [records[1].id, records[0].id],
+        )
+        self.assertNotIn("background_image", data)
 
     def test_responsible_user_requires_company_access(self):
         company = self.env["res.company"].create({"name": "Other Company"})

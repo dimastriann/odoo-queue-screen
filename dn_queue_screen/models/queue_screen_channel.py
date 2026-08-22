@@ -16,6 +16,10 @@ class QueueScreenChannel(models.Model):
         "CHECK(queue_padding BETWEEN 1 AND 10)",
         "Queue padding must be between 1 and 10.",
     )
+    _queue_history_limit_range = models.Constraint(
+        "CHECK(queue_history_limit BETWEEN 1 AND 20)",
+        "Queue history limit must be between 1 and 20.",
+    )
 
     @api.model
     def _get_default_access_token(self):
@@ -56,6 +60,11 @@ class QueueScreenChannel(models.Model):
         help="Queue Padding\nExample: Q001",
         required=True,
         default=3,
+    )
+    queue_history_limit = fields.Integer(
+        default=7,
+        required=True,
+        help="Maximum number of recent calls restored on the display.",
     )
     # UI Config
     background_image = fields.Image()
@@ -139,10 +148,22 @@ class QueueScreenChannel(models.Model):
                 )
 
     def _get_queue_screen_data(self):
+        """Return JSON-safe configuration and current display state."""
+        self.ensure_one()
+        recent_records = self.env["queue.screen.record"].search(
+            [
+                ("queue_channel_id", "=", self.id),
+                ("state", "in", ["on_call", "skip"]),
+            ],
+            order="called_at desc, id desc",
+            limit=self.queue_history_limit,
+        )
+        active_record = recent_records.filtered(
+            lambda record: record.state == "on_call",
+        )[:1]
         return {
             "channel_id": self.id,
             "access_token": self.access_token,
-            "background_image": self.background_image,
             "background_color": self.background_color,
             "background_queue_color": self.background_queue_color,
             "queue_font_color": self.queue_font_color,
@@ -150,6 +171,15 @@ class QueueScreenChannel(models.Model):
             "header_font_color": self.header_font_color,
             "background_footer_color": self.background_footer_color,
             "footer_font_color": self.footer_font_color,
+            "channel_name": self.name,
+            "company_name": self.company_id.name,
+            "with_room": self.with_room,
+            "queue_list": [
+                record._get_notification_payload() for record in recent_records
+            ],
+            "active_queue": (
+                active_record._get_notification_payload() if active_record else {}
+            ),
         }
 
     def _screen_notify(self, notification_type, message):

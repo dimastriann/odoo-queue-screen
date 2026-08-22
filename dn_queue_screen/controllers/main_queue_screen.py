@@ -1,25 +1,37 @@
-# -*- coding: utf-8 -*-
+"""Token-protected public route for the queue display application."""
 
-from odoo import http, exceptions
+from odoo import exceptions, http
 from odoo.http import request
 from odoo.tools import consteq
 
 
 class QueueScreen(http.Controller):
+    """Serve one public queue display without granting backend access."""
+
     @http.route(
-        "/queue-screen/<int:channel_id>/<access_token>", auth="user", type="http"
+        "/queue-screen/<int:channel_id>/<access_token>",
+        auth="public",
+        type="http",
+        methods=["GET"],
+        sitemap=False,
     )
     def index(self, channel_id, access_token, **kw):
-        queue_channel_id = (
-            request.env["queue.screen.channel"].browse(channel_id).exists()
+        """Render a display after constant-time token verification."""
+        queue_channel = (
+            request.env["queue.screen.channel"].sudo().browse(channel_id).exists()
         )
-        if not consteq(access_token, queue_channel_id.access_token):
+        if (
+            not queue_channel
+            or not queue_channel.active
+            or not access_token
+            or not consteq(access_token, queue_channel.access_token)
+        ):
             raise exceptions.AccessDenied()
         qcontext = {
-            "screen_title": queue_channel_id.name,
+            "screen_title": queue_channel.name,
             "session_info": {
                 **request.env["ir.http"].get_frontend_session_info(),
-                **queue_channel_id._get_queue_screen_data(),
+                **queue_channel._get_queue_screen_data(),
             },
         }
         return request.render("dn_queue_screen.queue_screen_index", qcontext)
