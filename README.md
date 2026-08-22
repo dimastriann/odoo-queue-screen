@@ -1,5 +1,8 @@
 # Odoo Queue Screen (dn_queue_screen)
 
+The canonical queue lifecycle, display behavior, and access model are described
+in [docs/queue_workflow.md](docs/queue_workflow.md).
+
 [![License: LGPL-3](https://img.shields.io/badge/License-LGPL--3-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0-standalone.html)
 [![Odoo Version](https://img.shields.io/badge/Odoo-19.0-purple.svg)](https://www.odoo.com/documentation/19.0)
 
