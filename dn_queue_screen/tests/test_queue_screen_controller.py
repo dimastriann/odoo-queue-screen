@@ -54,3 +54,13 @@ class TestQueueScreenController(HttpCase):
 
         self.assertEqual(rejected_response.status_code, 403)
         self.assertEqual(accepted_response.status_code, 200)
+
+    def test_data_route_restores_authoritative_state(self):
+        data = self.make_jsonrpc_request(
+            f"/queue-screen/data/{self.channel.id}/{self.channel.access_token}",
+            {},
+        )
+
+        self.assertEqual(data["channel_id"], self.channel.id)
+        self.assertEqual(data["queue_list"], [])
+        self.assertEqual(data["active_queue"], {})

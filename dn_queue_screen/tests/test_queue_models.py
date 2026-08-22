@@ -92,14 +92,17 @@ class TestQueueModels(TransactionCase):
             self.assertTrue(self.queue.queue_call())
             self.assertEqual(self.queue.state, "on_call")
             self.assertTrue(self.queue.called_at)
+            self.assertEqual(self.channel.current_queue_record_id, self.queue)
 
             self.assertTrue(self.queue.queue_skip())
             self.assertEqual(self.queue.state, "skip")
+            self.assertFalse(self.channel.current_queue_record_id)
 
             self.assertTrue(self.queue.queue_call())
             self.assertTrue(self.queue.queue_done())
             self.assertEqual(self.queue.state, "done")
             self.assertTrue(self.queue.completed_at)
+            self.assertFalse(self.channel.current_queue_record_id)
             self.assertEqual(notify.call_count, 4)
 
     def test_invalid_transition_is_rejected(self):
@@ -149,6 +152,7 @@ class TestQueueModels(TransactionCase):
                 },
             ],
         )
+        self.channel.current_queue_record_id = records[0]
 
         data = self.channel._get_queue_screen_data()
 

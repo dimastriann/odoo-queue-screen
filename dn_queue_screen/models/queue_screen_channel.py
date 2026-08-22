@@ -44,6 +44,12 @@ class QueueScreenChannel(models.Model):
         inverse_name="queue_channel_id",
         string="Channel Lines",
     )
+    current_queue_record_id = fields.Many2one(
+        comodel_name="queue.screen.record",
+        readonly=True,
+        copy=False,
+        ondelete="set null",
+    )
     responsible_ids = fields.Many2many(
         comodel_name="res.users",
         default=lambda self: self.env.user,
@@ -104,6 +110,7 @@ class QueueScreenChannel(models.Model):
         """Delete all records in each selected channel and reset its display."""
         for channel in self:
             channel._check_responsible_user()
+            channel.current_queue_record_id = False
             channel.queue_record_lines.unlink()
             channel._screen_notify("queue_reset", {})
         return True
@@ -158,9 +165,11 @@ class QueueScreenChannel(models.Model):
             order="called_at desc, id desc",
             limit=self.queue_history_limit,
         )
-        active_record = recent_records.filtered(
-            lambda record: record.state == "on_call",
-        )[:1]
+        active_record = self.current_queue_record_id.filtered(
+            lambda record: (
+                record.state == "on_call" and record.queue_channel_id == self
+            ),
+        )
         return {
             "channel_id": self.id,
             "access_token": self.access_token,
@@ -174,6 +183,7 @@ class QueueScreenChannel(models.Model):
             "channel_name": self.name,
             "company_name": self.company_id.name,
             "with_room": self.with_room,
+            "queue_history_limit": self.queue_history_limit,
             "queue_list": [
                 record._get_notification_payload() for record in recent_records
             ],

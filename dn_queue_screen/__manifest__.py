@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 {
     "name": "Queue Screen Display",
     "summary": "Queue Screen Display",
@@ -46,6 +44,7 @@
             ("include", "dn_queue_screen.assets_base"),
             # Queue App Components
             "dn_queue_screen/static/src/queue/queue_app.js",
+            "dn_queue_screen/static/src/queue/queue_state.js",
             "dn_queue_screen/static/src/queue/queue_screen.scss",
             "dn_queue_screen/static/src/queue/queue_app.xml",
         ],
@@ -53,6 +52,10 @@
             ("include", "dn_queue_screen._assets_queue"),
             # Start the main queue app
             "dn_queue_screen/static/src/queue/main.js",
+        ],
+        "web.assets_unit_tests": [
+            "dn_queue_screen/static/src/queue/queue_state.js",
+            "dn_queue_screen/static/tests/queue_state.test.js",
         ],
     },
     # only loaded in demonstration mode

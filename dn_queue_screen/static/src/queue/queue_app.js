@@ -1,125 +1,155 @@
-import {Component, useState, onMounted, onWillUnmount, onWillStart} from "@odoo/owl";
-import {useService} from "@web/core/utils/hooks";
-import {session} from "@web/session";
+import { Component, onMounted, onWillStart, onWillUnmount, useState } from "@odoo/owl";
+import { rpc } from "@web/core/network/rpc";
+import { useService } from "@web/core/utils/hooks";
+import { session } from "@web/session";
 
+import { applyQueueEvent } from "@dn_queue_screen/queue/queue_state";
 
 export class QueueScreen extends Component {
     setup() {
-        super.setup();
         this.busService = useService("bus_service");
-        // this.channelId = session.channel_id;
         this.queueChannel = session.access_token;
-        this.notificationTypes = ["queue_call", "queue_skip", "queue_done"];
+        this.channelId = session.channel_id;
+        this.historyLimit = session.queue_history_limit || 7;
+        this.notificationTypes = [
+            "queue_call",
+            "queue_skip",
+            "queue_done",
+            "queue_cancel",
+            "queue_reset",
+        ];
+        this.subscriptions = [];
+        this.onBusReconnect = this.reloadQueueState.bind(this);
         this.state = useState({
-            queueList: [],
+            queueList: session.queue_list || [],
             clock: this.timeNow,
-            activeQueue: {}
-        })
+            activeQueue: session.active_queue || {},
+        });
 
-        onWillStart(this.onWillStart);
-        onMounted(this.onMounted);
-        onWillUnmount(this.onWillUnmount);
+        onWillStart(() => this.onWillStart());
+        onMounted(() => this.onMounted());
+        onWillUnmount(() => this.onWillUnmount());
     }
 
     get timeNow() {
         return new Date().toLocaleTimeString("id-ID").replace(/\./g, ":");
     }
 
-    get actionQueueMap(){
+    get actionQueueMap() {
         return {
-            queue_call: this.actionQueueCall.bind(this),
-            queue_skip: this.actionQueueSkip.bind(this),
-            queue_done: this.actionQueueDone.bind(this),
-        }
+            queue_call: (payload) => this.actionQueueCall(payload),
+            queue_skip: (payload) => this.actionQueueSkip(payload),
+            queue_done: (payload) => this.actionQueueDone(payload),
+            queue_cancel: (payload) => this.actionQueueCancel(payload),
+            queue_reset: (payload) => this.actionQueueReset(payload),
+        };
     }
 
-    // Getter for UI config
-    get bgScreenColor(){
+    get bgScreenColor() {
         return session.background_color || "#ffffff";
     }
 
-    get headerStyle(){
-        const {header_font_color="#ffffff", background_header_color = "#000000"} = session;
+    get headerStyle() {
+        const {
+            header_font_color = "#ffffff",
+            background_header_color = "#000000",
+        } = session;
         return `background-color: ${background_header_color}; color: ${header_font_color}`;
     }
 
-    get footerStyle(){
-        const {footer_font_color="#ffffff", background_footer_color = "#000000"} = session;
+    get footerStyle() {
+        const {
+            footer_font_color = "#ffffff",
+            background_footer_color = "#000000",
+        } = session;
         return `background-color: ${background_footer_color}; color: ${footer_font_color}`;
     }
 
     async onWillStart() {
+        this.busService.addEventListener("BUS:RECONNECT", this.onBusReconnect);
         await this.busService.addChannel(this.queueChannel);
-        this.notificationTypes.forEach((notification) => {
-            const callback = this.actionQueueMap[notification];
-            this.busService.subscribe(`${this.queueChannel}-${notification}`, callback)
-        })
-        // this.state.queueList = [
-        //     {id: "1_demo", name: "A001"},
-        //     {id: "2_demo", name: "A002"},
-        //     {id: "3_demo", name: "A003"},
-        //     {id: "4_demo", name: "A004"},
-        //     {id: "5_demo", name: "A005"},
-        //     {id: "6_demo", name: "A006"},
-        //     {id: "7_demo", name: "A007"},
-        //     {id: "8_demo", name: "A008"},
-        // ]
-        return Promise.resolve();
+        const actionQueueMap = this.actionQueueMap;
+        for (const notification of this.notificationTypes) {
+            const callback = actionQueueMap[notification];
+            const notificationType = `${this.queueChannel}-${notification}`;
+            this.busService.subscribe(notificationType, callback);
+            this.subscriptions.push([notificationType, callback]);
+        }
     }
 
     onMounted() {
-        this.clockInt = setInterval(() => this.setClockNow(), 1000);
+        this.clockInterval = setInterval(() => this.setClockNow(), 1000);
     }
 
     onWillUnmount() {
-        clearInterval(this.clockInt);
+        clearInterval(this.clockInterval);
+        for (const [notificationType, callback] of this.subscriptions) {
+            this.busService.unsubscribe(notificationType, callback);
+        }
+        this.busService.removeEventListener("BUS:RECONNECT", this.onBusReconnect);
+        this.busService.deleteChannel(this.queueChannel);
     }
 
     setClockNow() {
         this.state.clock = this.timeNow;
     }
 
-    actionQueueCall(payload){
-        console.info("payload call", payload);
-        if (!this.checkQueueExists(payload)) {
-            this.state.queueList.unshift(payload);
-        } else {
-            this.removeQueue(payload);
-            this.state.queueList.unshift(payload);
+    async reloadQueueState() {
+        const route = `/queue-screen/data/${this.channelId}/${this.queueChannel}`;
+        try {
+            const data = await rpc(route);
+            this.historyLimit = data.queue_history_limit || this.historyLimit;
+            this.state.queueList.splice(0, this.state.queueList.length, ...data.queue_list);
+            this.state.activeQueue = data.active_queue || {};
+        } catch {
+            // The bus keeps reconnecting; a later reconnect will retry restoration.
         }
-        if (this.state.queueList.length >= 7){
-            this.state.queueList.pop();
-        }
-        const audio = new Audio("/point_of_sale/static/src/sounds/notification.mp3")
-        audio.play()
     }
 
-    actionQueueSkip(payload){
-        console.info("payload skip", payload)
-        if (!this.checkQueueExists(payload)) {
-            return null;
+    actionQueueCall(payload) {
+        if (applyQueueEvent(this.state, "queue_call", payload, this.historyLimit)) {
+            this.playNotificationSound();
         }
-        this.removeQueue(payload);
-        this.state.queueList.push(payload);
     }
 
-    actionQueueDone(payload){
-        console.info("payload done", payload)
-        if(!this.checkQueueExists(payload)) {
-            return null;
+    actionQueueSkip(payload) {
+        applyQueueEvent(this.state, "queue_skip", payload, this.historyLimit);
+    }
+
+    actionQueueDone(payload) {
+        applyQueueEvent(this.state, "queue_done", payload, this.historyLimit);
+    }
+
+    actionQueueCancel(payload) {
+        applyQueueEvent(this.state, "queue_cancel", payload, this.historyLimit);
+    }
+
+    actionQueueReset(payload) {
+        applyQueueEvent(this.state, "queue_reset", payload, this.historyLimit);
+    }
+
+    playNotificationSound() {
+        try {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContext) {
+                return;
+            }
+            const audioContext = new AudioContext();
+            const oscillator = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            oscillator.frequency.setValueAtTime(880, audioContext.currentTime);
+            gain.gain.setValueAtTime(0.15, audioContext.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.3);
+            oscillator.connect(gain);
+            gain.connect(audioContext.destination);
+            oscillator.addEventListener("ended", () => audioContext.close(), { once: true });
+            oscillator.start();
+            oscillator.stop(audioContext.currentTime + 0.3);
+        } catch {
+            // Browsers may block audio until the display receives user input.
         }
-        return this.removeQueue(payload);
-    }
-
-    removeQueue(payload){
-        const payloadIndex = this.state.queueList.findIndex(queue => queue.id === payload.id);
-        this.state.queueList.splice(payloadIndex, 1);
-    }
-
-    checkQueueExists(payload){
-        return this.state.queueList.find(q => q.id === payload.id);
     }
 }
 
 QueueScreen.template = "dn_queue_screen.QueueScreen";
-QueueScreen.props = {description: {type: String, optional: true}};
+QueueScreen.props = { description: { type: String, optional: true } };

@@ -112,6 +112,10 @@ class QueueChannelRecord(models.Model):
                 values["completed_at"] = fields.Datetime.now()
 
             record.write(values)
+            if target_state == "on_call":
+                record.queue_channel_id.current_queue_record_id = record
+            elif record.queue_channel_id.current_queue_record_id == record:
+                record.queue_channel_id.current_queue_record_id = False
             record.queue_channel_id._screen_notify(
                 notification_types[target_state],
                 record._get_notification_payload(),
