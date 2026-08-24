@@ -1,17 +1,20 @@
 {
     "name": "Queue Screen Display",
-    "summary": "Queue Screen Display",
-    "description": """Queue Screen Display""",
+    "summary": "Secure real-time queue operations and public displays",
+    "description": """
+        Manage independent service queues and show token-protected real-time
+        public displays with reconnect recovery and operator isolation.
+    """,
     "author": "dimastriann",
     "website": "https://github.com/dimastriann/odoo-queue-screen",
     "category": "Queue Screen",
-    "version": "19.0.1.0.0",
+    "version": "19.0.2.0.0",
     "license": "LGPL-3",
     "depends": ["bus"],
     "data": [
         "security/queue_screen_security.xml",
         "security/ir.model.access.csv",
-        "views/queue_screen_index.xml",
+        "views/queue_screen_public.xml",
         "views/queue_channel_views.xml",
         "views/queue_record_views.xml",
         "views/menuitems.xml",
@@ -59,8 +62,6 @@
             "dn_queue_screen/static/tests/queue_state.test.js",
         ],
     },
-    # only loaded in demonstration mode
-    "demo": [
-        "demo/demo.xml",
-    ],
+    "application": True,
+    "installable": True,
 }

@@ -16,9 +16,8 @@ The server is the source of truth. Browser state is only a projection of queue
 records stored by Odoo. Refreshing or reconnecting a screen must restore the
 same current and recent queue state.
 
-The older standalone test route and its server-rendered queue markup are not
-part of the supported architecture. They will be removed after the OWL screen
-has equivalent tested behavior.
+The older server-rendered prototype is not part of the supported architecture.
+Only the token-protected OWL display route is used in production.
 
 ## Queue lifecycle
 
@@ -65,16 +64,16 @@ logic.
 ## Access model
 
 Operators use authenticated Odoo views and are restricted by company and
-channel responsibility rules. A display uses a channel-specific, revocable
-access token. Possession of a display token grants read-only access to that
-channel's display data; it never grants record-management access.
+channel responsibility rules. Administrators can configure all channels in
+their allowed companies. A display uses a channel-specific, revocable access
+token. Possession of a display token grants read-only access to that channel's
+display data; it never grants record-management access.
 
 Tokens must not be logged, exposed in unrelated responses, or accepted for an
 inactive or inaccessible channel.
 
 ## Testing policy
 
-Each functional section adds focused tests for its behavior. The final suite
-will cover model transitions and validation, tokenized controller access,
-multi-company isolation, initial screen state, and real-time payload handling.
-
+The automated suite covers model transitions and validation, operator and
+multi-company isolation, tokenized controller access, initial and reconnected
+screen state, and real-time payload handling.

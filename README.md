@@ -1,55 +1,113 @@
-# Odoo Queue Screen (dn_queue_screen)
+# Odoo Queue Screen
 
-The canonical queue lifecycle, display behavior, and access model are described
-in [docs/queue_workflow.md](docs/queue_workflow.md).
+`dn_queue_screen` is an Odoo 19 queue-management and public-display module for
+general service desks, clinics, hospitals, and similar organizations. Each
+channel has an independent queue, display configuration, responsible operators,
+and revocable public URL.
 
-[![License: LGPL-3](https://img.shields.io/badge/License-LGPL--3-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0-standalone.html)
-[![Odoo Version](https://img.shields.io/badge/Odoo-19.0-purple.svg)](https://www.odoo.com/documentation/19.0)
+## Features
 
-**Odoo Queue Screen** is a module designed to provide a real-time visual interface for customer queue management. It allows businesses to display active tokens and currently called numbers on a public screen or monitor, ensuring a smooth and organized customer experience.
+- Token-protected public display with no backend login requirement.
+- Real-time call, recall, skip, done, cancel, and reset events over Odoo Bus.
+- Server-backed display restoration after refresh or bus reconnection.
+- Responsive and accessible display for televisions, tablets, and small screens.
+- Optional room/counter numbers and configurable display colors.
+- Browser-compatible notification sound enabled by one user gesture.
+- Multi-company and responsible-operator isolation.
+- Separate Operator and Administrator privileges.
+- Python HTTP/model tests and frontend HOOT unit tests.
 
-## 🌟 Features
+The canonical lifecycle and security behavior are documented in
+[Queue Screen Workflow](docs/queue_workflow.md).
 
-* **Real-time Display:** Automatically updates the screen when a new token is called from the backend.
-* **Multi-Department Support:** Display queues for different service counters or departments simultaneously.
-* **Responsive Design:** Optimized for TV screens, monitors, and tablets.
-* **Audio Notifications:** (Optional) Sound alerts when a new number is called.
-* **Customizable Interface:** Easily adjust colors or layouts to match your brand identity.
+## Requirements
 
-## 🚀 Installation
+- Odoo 19.0
+- The standard Odoo `bus` addon
+- A browser with JavaScript enabled for the public display
 
-1.  **Download the module:** Clone the repository or download the ZIP file.
-    ```bash
-    git clone [https://github.com/dimastriann/odoo-queue-screen.git](https://github.com/dimastriann/odoo-queue-screen.git)
-    ```
-2.  **Add to Addons Path:** Move the `dn_queue_screen` folder to your Odoo custom addons directory.
-3.  **Install Dependencies:** Ensure any required dependencies (e.g., base queue modules) are installed.
-4.  **Update App List:**
-    * Activate **Developer Mode** in Odoo.
-    * Navigate to **Apps** -> **Update App List**.
-5.  **Install:** Search for "Queue Screen" or `dn_queue_screen` and click **Install**.
+No external Python package is required by the module at runtime.
 
-## 🛠 Configuration
+## Installation
 
-1.  **Queue Settings:** Go to `Queue Management > Configuration > Screens`.
-2.  **Create a Screen:** Define a name for your display and select the departments/counters you want to show.
-3.  **Launch:** Click the **"Open Screen"** button to get the unique URL for your public display monitor.
+1. Clone the repository into a directory included in Odoo's `addons_path`:
 
-## 🖥 Usage
+   ```bash
+   git clone https://github.com/dimastriann/odoo-queue-screen.git
+   ```
 
-1.  Open the Screen URL on any browser-enabled TV or Monitor.
-2.  In the Odoo Backend, use the Queue Management dashboard to "Call Next" customer.
-3.  The screen will instantly reflect the changes, showing the Token ID and the assigned Counter.
+2. Restart Odoo, update the Apps list, and install **Queue Screen Display**.
+3. For an existing installation, upgrade `dn_queue_screen` after deploying a
+   newer version so its security records and views are updated.
 
-## 📂 Folder Structure
+## Roles
 
-```text
-dn_queue_screen/
-├── controllers/          # Web controllers for the screen interface
-├── data/                 # XML data for sequences or default settings
-├── models/               # Python logic for queue tracking
-├── security/             # Access rights and rules
-├── static/               # CSS, JS, and Images for the screen UI
-├── views/                # Backend views and Screen Templates
-├── __init__.py
-└── __manifest__.py       # Module metadata
+Assign privileges from the user's Access Rights page:
+
+- **Queue Screen / Operator** can view assigned channels, create queue entries,
+  and use their lifecycle actions. Operators cannot configure channels or
+  delete queue entries.
+- **Queue Screen / Administrator** can configure and operate all channels in
+  the user's allowed companies, clear queues, and revoke public screen links.
+
+The built-in Administrator users receive the Queue Screen Administrator role
+when the module is installed.
+
+## Configuration
+
+1. Open **Queue Screen > Configuration > Queue Channels**.
+2. Create a channel and select its company and responsible operators.
+3. Configure its number prefix, padding, history limit, optional counter field,
+   and display colors.
+4. Select **Open Screen** to launch its token-protected public display.
+
+Treat the screen URL like a secret. Use **Revoke Screen Link** if it is exposed;
+the old URL immediately stops working.
+
+## Operation
+
+1. Open **Queue Screen > Operations > Queue Operations**.
+2. Create a queue entry for one of your assigned channels.
+3. Use **Call**, **Skip**, **Done**, or **Cancel** as the entry progresses.
+   Calling an active or skipped entry performs a recall.
+4. On each newly opened display, select **Enable sound** once. Browsers require
+   this user gesture before notification audio is permitted.
+
+The display reconnects to Odoo Bus automatically and reloads authoritative
+queue state after a connection interruption.
+
+## Security notes
+
+- Public routes validate the channel ID, active status, and full access token.
+- Display routes use read-only serialized data and never grant ORM access.
+- Authenticated records are restricted by allowed company and channel
+  responsibility.
+- Lifecycle state and timestamps cannot be changed using generic ORM writes.
+
+## Testing
+
+Use a dedicated test database and an unused localhost HTTP port. The localhost
+override ensures Odoo `HttpCase` requests reach the same test process even when
+the development configuration binds to another hostname.
+
+```powershell
+python odoo-bin -c path/to/odoo.conf -d queue_screen_test `
+    -i dn_queue_screen --http-interface=127.0.0.1 --http-port=18019 `
+    --test-enable --stop-after-init --test-tags /dn_queue_screen
+```
+
+Run the module's frontend tests after installation:
+
+```powershell
+python odoo-bin -c path/to/odoo.conf -d queue_screen_test `
+    --http-interface=127.0.0.1 --http-port=18019 `
+    --test-enable --stop-after-init `
+    --test-tags="/web:WebSuite.test_unit_desktop[@dn_queue_screen]"
+```
+
+The frontend runner requires Chrome/Chromium and Odoo's test-only WebSocket
+client dependency. Runtime deployments do not require them.
+
+## License
+
+LGPL-3

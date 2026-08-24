@@ -27,6 +27,12 @@ class TestQueueScreenController(HttpCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn("Public Clinic Screen", response.text)
+        self.assertIn('name="queue-screen-session"', response.text)
+        self.assertIn(
+            "/dn_queue_screen/static/src/queue/queue_bootstrap.js",
+            response.text,
+        )
+        self.assertNotIn("var odoo =", response.text)
 
     def test_invalid_token_is_rejected(self):
         response = self.url_open(f"/queue-screen/{self.channel.id}/invalid-token")

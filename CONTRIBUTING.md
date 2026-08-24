@@ -57,6 +57,13 @@ We follow a simple prefix system for commits:
 * `[STY]` for styling or CSS changes.
 * `[DOC]` for documentation updates.
 
+### 5. Automated Validation
+
+Every behavior change must include or update an automated test. Run Ruff on
+changed Python files, `git diff --check`, the focused Odoo tests, and relevant
+HOOT frontend tests before submitting a change. See the commands in
+[README.md](README.md#testing).
+
 ---
 
 ## 📝 License
