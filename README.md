@@ -10,6 +10,7 @@ and revocable public URL.
 - Token-protected public display with no backend login requirement.
 - Real-time call, recall, skip, done, cancel, and reset events over Odoo Bus.
 - Concurrency-safe automatic queue numbers maintained independently per channel.
+- One-click, concurrency-safe calling of the oldest waiting entry.
 - Server-backed display restoration after refresh or bus reconnection.
 - Responsive and accessible display for televisions, tablets, and small screens.
 - Optional room/counter numbers and configurable display colors.
@@ -70,7 +71,8 @@ the old URL immediately stops working.
 1. Open **Queue Screen > Operations > Queue Operations**.
 2. Create a queue entry for one of your assigned channels. Its next queue
    number is assigned automatically by the server.
-3. Use **Call**, **Skip**, **Done**, or **Cancel** as the entry progresses.
+3. Use **Call Next** on the channel to call the oldest waiting entry, or use
+   **Call**, **Skip**, **Done**, and **Cancel** on individual entries.
    Calling an active or skipped entry performs a recall.
 4. On each newly opened display, select **Enable sound** once. Browsers require
    this user gesture before notification audio is permitted.

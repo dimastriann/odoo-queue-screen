@@ -21,6 +21,11 @@
         <field name="arch" type="xml">
             <form>
                 <header>
+                    <button name="action_call_next"
+                            type="object"
+                            class="btn-primary"
+                            string="Call Next"
+                            groups="dn_queue_screen.group_queue_screen_operator"/>
                     <button name="action_open_queue_screen" type="object" class="btn-primary" string="Open Screen"/>
                     <button name="action_clean_queue"
                             type="object"

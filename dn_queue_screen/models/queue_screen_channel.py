@@ -3,7 +3,7 @@
 from uuid import uuid4
 
 from odoo import api, fields, models
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 
 class QueueScreenChannel(models.Model):
@@ -174,6 +174,38 @@ class QueueScreenChannel(models.Model):
             channel.current_queue_record_id = False
             channel.queue_record_lines.unlink()
             channel._screen_notify("queue_reset", {})
+        return True
+
+    def action_call_next(self):
+        """Call the oldest waiting entry that can be locked in each channel."""
+        QueueRecord = self.env["queue.screen.record"]
+        for channel in self:
+            channel._check_responsible_user()
+            candidates = QueueRecord.search(
+                [
+                    ("queue_channel_id", "=", channel.id),
+                    ("state", "=", "in_queue"),
+                ],
+                order="create_date, id",
+            )
+            next_queue = QueueRecord
+            while candidates and not next_queue:
+                locked_queue = candidates.try_lock_for_update(limit=1)
+                if not locked_queue:
+                    break
+                locked_queue.invalidate_recordset(["state"])
+                if locked_queue.state == "in_queue":
+                    next_queue = locked_queue
+                else:
+                    candidates -= locked_queue
+            if not next_queue:
+                raise UserError(
+                    self.env._(
+                        "No customers are waiting in queue channel %(channel)s.",
+                        channel=channel.display_name,
+                    ),
+                )
+            next_queue.queue_call()
         return True
 
     def action_regenerate_access_token(self):

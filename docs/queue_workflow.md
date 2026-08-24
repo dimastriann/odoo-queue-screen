@@ -12,6 +12,12 @@ provide numbers during controlled data imports; doing so advances the sequence
 past the imported number. Ordinary operators cannot choose or replace queue
 numbers.
 
+Responsible operators can use **Call Next** on a channel to call its oldest
+waiting entry. The server locks the selected entry while claiming it, so two
+operators cannot call the same customer concurrently. Calls never cross channel
+or company boundaries, and the operator receives a clear message when no entry
+is waiting.
+
 ## Canonical architecture
 
 The supported display is the OWL application in

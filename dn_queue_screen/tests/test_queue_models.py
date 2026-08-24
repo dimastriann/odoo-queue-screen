@@ -173,6 +173,43 @@ class TestQueueModels(TransactionCase):
         self.assertFalse(self.queue.exists())
         notify.assert_called_once()
 
+    def test_call_next_selects_oldest_waiting_queue(self):
+        later_queues = self.env["queue.screen.record"].create(
+            [
+                {"queue_channel_id": self.channel.id},
+                {"queue_channel_id": self.channel.id},
+            ],
+        )
+
+        with self._patch_notifications() as notify:
+            self.assertTrue(self.channel.action_call_next())
+
+        self.assertEqual(self.queue.state, "on_call")
+        self.assertEqual(later_queues.mapped("state"), ["in_queue", "in_queue"])
+        self.assertEqual(self.channel.current_queue_record_id, self.queue)
+        notify.assert_called_once()
+
+    def test_call_next_reports_empty_queue(self):
+        with self._patch_notifications():
+            self.queue.queue_cancel()
+
+        with self.assertRaisesRegex(UserError, "No customers are waiting"):
+            self.channel.action_call_next()
+
+    def test_call_next_isolated_to_selected_channel(self):
+        other_channel = self.env["queue.screen.channel"].create(
+            {"name": "Other Call Queue"},
+        )
+        other_queue = self.env["queue.screen.record"].create(
+            {"queue_channel_id": other_channel.id},
+        )
+
+        with self._patch_notifications():
+            self.channel.action_call_next()
+
+        self.assertEqual(self.queue.state, "on_call")
+        self.assertEqual(other_queue.state, "in_queue")
+
     def test_regenerate_access_token(self):
         previous_token = self.channel.access_token
         self.assertTrue(self.channel.action_regenerate_access_token())
@@ -288,6 +325,15 @@ class TestQueueModels(TransactionCase):
                 },
             )
 
+    def test_operator_cannot_call_next_for_unassigned_channel(self):
+        unassigned_operator = self._create_queue_user(
+            "Unassigned Call Next Operator",
+            "dn_queue_screen.group_queue_screen_operator",
+        )
+
+        with self.assertRaises(AccessError):
+            self.channel.with_user(unassigned_operator).action_call_next()
+
     def test_operator_cannot_assign_queue_number_manually(self):
         assigned_operator = self._create_queue_user(
             "Automatic Number Operator",
@@ -315,8 +361,8 @@ class TestQueueModels(TransactionCase):
 
 
 @tagged("post_install", "-at_install")
-class TestQueueNumberConcurrency(BaseCase):
-    """Verify independent transactions cannot receive the same queue number."""
+class TestQueueConcurrency(BaseCase):
+    """Verify independent queue transactions cannot claim the same resource."""
 
     @classmethod
     def setUpClass(cls):
@@ -327,12 +373,20 @@ class TestQueueNumberConcurrency(BaseCase):
             cls.channel_id = env["queue.screen.channel"].create(
                 {"name": "Concurrent Queue"},
             ).id
+            cls.call_channel_id = env["queue.screen.channel"].create(
+                {"name": "Concurrent Call Queue"},
+            ).id
+            env["queue.screen.record"].create(
+                {"queue_channel_id": cls.call_channel_id},
+            )
 
     @classmethod
     def tearDownClass(cls):
         with cls.registry.cursor() as cr:
             env = api.Environment(cr, SUPERUSER_ID, {})
-            env["queue.screen.channel"].browse(cls.channel_id).unlink()
+            env["queue.screen.channel"].browse(
+                [cls.channel_id, cls.call_channel_id],
+            ).unlink()
         super().tearDownClass()
 
     def test_concurrent_queue_creation_allocates_unique_numbers(self):
@@ -356,3 +410,30 @@ class TestQueueNumberConcurrency(BaseCase):
             ]
 
         self.assertEqual(sorted(numbers), [1, 2])
+
+    def test_concurrent_call_next_claims_queue_once(self):
+        barrier = threading.Barrier(2)
+
+        def call_next():
+            try:
+                with self.registry.cursor() as cr:
+                    env = api.Environment(cr, SUPERUSER_ID, {})
+                    channel = env["queue.screen.channel"].browse(
+                        self.call_channel_id,
+                    )
+                    barrier.wait(timeout=5)
+                    channel.action_call_next()
+                    return channel.current_queue_record_id.id
+            except UserError:
+                return False
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            results = [
+                future.result(timeout=10)
+                for future in [
+                    executor.submit(call_next),
+                    executor.submit(call_next),
+                ]
+            ]
+
+        self.assertEqual(sum(bool(result) for result in results), 1)

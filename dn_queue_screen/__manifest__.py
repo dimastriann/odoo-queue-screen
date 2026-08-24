@@ -8,7 +8,7 @@
     "author": "dimastriann",
     "website": "https://github.com/dimastriann/odoo-queue-screen",
     "category": "Queue Screen",
-    "version": "19.0.2.1.0",
+    "version": "19.0.2.2.0",
     "license": "LGPL-3",
     "depends": ["bus"],
     "data": [
