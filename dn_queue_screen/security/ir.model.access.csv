@@ -1,3 +1,5 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_queue_screen_channel,queue.screen.channel,model_queue_screen_channel,base.group_user,1,1,1,1
-access_queue_screen_record,queue.screen.record,model_queue_screen_record,base.group_user,1,1,1,1
+access_queue_channel_operator,queue.screen.channel.operator,model_queue_screen_channel,group_queue_screen_operator,1,0,0,0
+access_queue_channel_manager,queue.screen.channel.manager,model_queue_screen_channel,group_queue_screen_manager,1,1,1,1
+access_queue_record_operator,queue.screen.record.operator,model_queue_screen_record,group_queue_screen_operator,1,1,1,0
+access_queue_record_manager,queue.screen.record.manager,model_queue_screen_record,group_queue_screen_manager,1,1,1,1

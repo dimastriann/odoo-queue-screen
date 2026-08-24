@@ -123,6 +123,8 @@ class QueueScreenChannel(models.Model):
         return True
 
     def _check_responsible_user(self):
+        if self.env.user.has_group("dn_queue_screen.group_queue_screen_manager"):
+            return True
         operator_id = self.env.uid
         unauthorized_channels = self.filtered(
             lambda channel: operator_id not in channel.sudo().responsible_ids.ids,

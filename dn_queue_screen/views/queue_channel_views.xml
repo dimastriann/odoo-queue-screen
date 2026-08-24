@@ -22,7 +22,16 @@
             <form>
                 <header>
                     <button name="action_open_queue_screen" type="object" class="btn-primary" string="Open Screen"/>
-                    <button name="action_clean_queue" type="object" string="Clean Queue" confirm="Are you sure to clean these queue list ?"/>
+                    <button name="action_clean_queue"
+                            type="object"
+                            string="Clear Queue"
+                            groups="dn_queue_screen.group_queue_screen_manager"
+                            confirm="Delete every queue entry in this channel? This cannot be undone."/>
+                    <button name="action_regenerate_access_token"
+                            type="object"
+                            string="Revoke Screen Link"
+                            groups="dn_queue_screen.group_queue_screen_manager"
+                            confirm="Revoke the current public screen link and generate a new one?"/>
                 </header>
                 <sheet>
                     <div class="oe_title">
@@ -34,6 +43,7 @@
                         <group>
                             <field name="responsible_ids" widget="many2many_tags"/>
                             <field name="with_room"/>
+                            <field name="queue_history_limit"/>
                         </group>
                         <group>
                            <field name="queue_padding"/>
@@ -51,9 +61,10 @@
                                     <field name="queue_room" optional="hide"/>
                                     <field name="state"/>
                                     <field name="company_id" groups="base.group_multi_company"/>
-                                    <button name="queue_call" type="object" string="Call" icon="fa-phone" class="btn-primary"/>
-                                    <button name="queue_skip" type="object" string="Skip" icon="fa-warning" class="btn-warning"/>
-                                    <button name="queue_done" type="object" string="Done" icon="fa-check" class="btn-success"/>
+                                    <button name="queue_call" type="object" string="Call" icon="fa-phone" class="btn-primary" invisible="state not in ['in_queue', 'on_call', 'skip']"/>
+                                    <button name="queue_skip" type="object" string="Skip" icon="fa-forward" invisible="state != 'on_call'"/>
+                                    <button name="queue_done" type="object" string="Done" icon="fa-check" class="btn-success" invisible="state != 'on_call'"/>
+                                    <button name="queue_cancel" type="object" string="Cancel" icon="fa-times" invisible="state in ['done', 'cancel']"/>
                                 </list>
                             </field>
                         </page>

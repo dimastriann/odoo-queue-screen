@@ -1,24 +1,24 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <odoo>
-    <menuitem id="queue_screen_menu_root" name="Queue Screen" sequence="50">
-        <menuitem id="queue_screen_menu" name="Queue Screen" sequence="1">
-            <menuitem
-                    id="queue_screen_channel_menu"
-                    name="Queue Channel"
-                    sequence="1"
-                    action="dn_queue_screen.action_queue_screen_channel"
-            />
+    <menuitem id="queue_screen_menu_root"
+              name="Queue Screen"
+              sequence="50"
+              groups="dn_queue_screen.group_queue_screen_operator">
+        <menuitem id="queue_screen_menu" name="Operations" sequence="1">
             <menuitem
                     id="queue_screen_record_menu"
-                    name="Queue Record"
-                    sequence="2"
-                    action="dn_queue_screen.action_queue_screen_channel"
+                    name="Queue Operations"
+                    sequence="1"
+                    action="dn_queue_screen.action_queue_screen_record"
             />
         </menuitem>
-        <menuitem id="queue_config_menu" name="Configuration" sequence="2">
+        <menuitem id="queue_config_menu"
+                  name="Configuration"
+                  sequence="2"
+                  groups="dn_queue_screen.group_queue_screen_manager">
             <menuitem
-                    id="banner_config_menu"
-                    name="Banners"
+                    id="queue_screen_channel_menu"
+                    name="Queue Channels"
                     sequence="1"
                     action="dn_queue_screen.action_queue_screen_channel"
             />

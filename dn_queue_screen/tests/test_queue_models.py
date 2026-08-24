@@ -48,6 +48,17 @@ class TestQueueModels(TransactionCase):
             return_value=None,
         )
 
+    def _create_queue_user(self, name, group_xmlid):
+        return self.env["res.users"].create(
+            {
+                "name": name,
+                "login": f"{name.lower().replace(' ', '-')}-queue-test",
+                "company_id": self.env.company.id,
+                "company_ids": [(6, 0, [self.env.company.id])],
+                "group_ids": [(6, 0, [self.env.ref(group_xmlid).id])],
+            },
+        )
+
     def test_queue_name_uses_channel_format(self):
         self.assertEqual(self.queue.name, "A001")
 
@@ -108,6 +119,10 @@ class TestQueueModels(TransactionCase):
     def test_invalid_transition_is_rejected(self):
         with self.assertRaises(UserError):
             self.queue.queue_done()
+
+    def test_queue_state_cannot_be_written_directly(self):
+        with self.assertRaises(AccessError):
+            self.queue.write({"state": "done"})
 
     def test_cancel_is_terminal(self):
         with self._patch_notifications():
@@ -188,3 +203,62 @@ class TestQueueModels(TransactionCase):
         )
         with self.assertRaises(AccessError):
             self.queue.with_user(other_user).sudo(False).queue_call()
+
+    def test_operator_only_sees_and_operates_assigned_channels(self):
+        assigned_operator = self._create_queue_user(
+            "Assigned Operator",
+            "dn_queue_screen.group_queue_screen_operator",
+        )
+        self.channel.responsible_ids = [(4, assigned_operator.id)]
+        hidden_channel = self.env["queue.screen.channel"].create(
+            {
+                "name": "Hidden Channel",
+                "responsible_ids": [(6, 0, [self.operator.id])],
+            },
+        )
+        operator_channels = self.env["queue.screen.channel"].with_user(
+            assigned_operator,
+        )
+
+        self.assertIn(self.channel, operator_channels.search([]))
+        self.assertNotIn(hidden_channel, operator_channels.search([]))
+        with self.assertRaises(AccessError):
+            self.channel.with_user(assigned_operator).write({"name": "Changed"})
+
+        queue = (
+            self.env["queue.screen.record"]
+            .with_user(assigned_operator)
+            .create(
+                {
+                    "queue_channel_id": self.channel.id,
+                    "queue_number": 10,
+                },
+            )
+        )
+        with self._patch_notifications():
+            self.assertTrue(queue.queue_call())
+        with self.assertRaises(AccessError):
+            queue.unlink()
+
+    def test_operator_cannot_create_record_for_unassigned_channel(self):
+        assigned_operator = self._create_queue_user(
+            "Limited Operator",
+            "dn_queue_screen.group_queue_screen_operator",
+        )
+        with self.assertRaises(AccessError):
+            self.env["queue.screen.record"].with_user(assigned_operator).create(
+                {
+                    "queue_channel_id": self.channel.id,
+                    "queue_number": 11,
+                },
+            )
+
+    def test_manager_can_configure_channels_without_responsibility(self):
+        manager = self._create_queue_user(
+            "Queue Manager",
+            "dn_queue_screen.group_queue_screen_manager",
+        )
+        manager_channel = self.channel.with_user(manager)
+
+        self.assertTrue(manager_channel.write({"name": "Managed Clinic"}))
+        self.assertTrue(manager_channel.action_regenerate_access_token())

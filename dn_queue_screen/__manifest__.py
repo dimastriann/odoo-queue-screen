@@ -9,6 +9,7 @@
     "license": "LGPL-3",
     "depends": ["bus"],
     "data": [
+        "security/queue_screen_security.xml",
         "security/ir.model.access.csv",
         "views/queue_screen_index.xml",
         "views/queue_channel_views.xml",

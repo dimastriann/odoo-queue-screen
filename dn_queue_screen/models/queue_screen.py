@@ -1,7 +1,7 @@
 """Queue record model and lifecycle operations."""
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
 
 class QueueChannelRecord(models.Model):
@@ -79,6 +79,16 @@ class QueueChannelRecord(models.Model):
             "state": self.state,
         }
 
+    def write(self, vals):
+        lifecycle_fields = {"state", "called_at", "completed_at"}
+        if lifecycle_fields.intersection(vals) and not self.env.su:
+            raise AccessError(
+                self.env._(
+                    "Queue status can only be changed with the queue action buttons.",
+                ),
+            )
+        return super().write(vals)
+
     def _transition_to(self, target_state):
         allowed_sources = {
             "on_call": {"in_queue", "on_call", "skip"},
@@ -111,11 +121,11 @@ class QueueChannelRecord(models.Model):
             elif target_state in {"done", "cancel"}:
                 values["completed_at"] = fields.Datetime.now()
 
-            record.write(values)
+            record.sudo().write(values)
             if target_state == "on_call":
-                record.queue_channel_id.current_queue_record_id = record
+                record.queue_channel_id.sudo().current_queue_record_id = record
             elif record.queue_channel_id.current_queue_record_id == record:
-                record.queue_channel_id.current_queue_record_id = False
+                record.queue_channel_id.sudo().current_queue_record_id = False
             record.queue_channel_id._screen_notify(
                 notification_types[target_state],
                 record._get_notification_payload(),

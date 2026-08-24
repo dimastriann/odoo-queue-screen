@@ -1,17 +1,123 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <odoo>
+    <record id="queue_record_view_search" model="ir.ui.view">
+        <field name="name">queue.screen.record.view.search</field>
+        <field name="model">queue.screen.record</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="queue_channel_id"/>
+                <field name="queue_room"/>
+                <filter name="in_queue" string="Waiting" domain="[('state', '=', 'in_queue')]"/>
+                <filter name="on_call" string="On Call" domain="[('state', '=', 'on_call')]"/>
+                <filter name="skipped" string="Skipped" domain="[('state', '=', 'skip')]"/>
+                <separator/>
+                <filter name="active" string="Active" domain="[('state', 'in', ['in_queue', 'on_call', 'skip'])]"/>
+                <separator/>
+                <filter name="group_channel" string="Channel" context="{'group_by': 'queue_channel_id'}"/>
+                <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+            </search>
+        </field>
+    </record>
+
     <record id="queue_record_view_list" model="ir.ui.view">
         <field name="name">queue.screen.record.view.list</field>
         <field name="model">queue.screen.record</field>
         <field name="arch" type="xml">
-            <list>
+            <list decoration-info="state == 'on_call'"
+                  decoration-muted="state in ['done', 'cancel']">
                 <field name="name"/>
+                <field name="queue_channel_id"/>
                 <field name="with_room" optional="hide"/>
                 <field name="queue_number" optional="show"/>
                 <field name="queue_room" optional="hide"/>
                 <field name="state"/>
                 <field name="company_id" groups="base.group_multi_company"/>
+                <button name="queue_call"
+                        type="object"
+                        string="Call"
+                        icon="fa-phone"
+                        class="btn-primary"
+                        invisible="state not in ['in_queue', 'on_call', 'skip']"/>
+                <button name="queue_skip"
+                        type="object"
+                        string="Skip"
+                        icon="fa-forward"
+                        invisible="state != 'on_call'"/>
+                <button name="queue_done"
+                        type="object"
+                        string="Done"
+                        icon="fa-check"
+                        invisible="state != 'on_call'"/>
+                <button name="queue_cancel"
+                        type="object"
+                        string="Cancel"
+                        icon="fa-times"
+                        invisible="state in ['done', 'cancel']"/>
             </list>
+        </field>
+    </record>
+
+    <record id="queue_record_view_form" model="ir.ui.view">
+        <field name="name">queue.screen.record.view.form</field>
+        <field name="model">queue.screen.record</field>
+        <field name="arch" type="xml">
+            <form string="Queue Entry">
+                <header>
+                    <button name="queue_call"
+                            type="object"
+                            string="Call / Recall"
+                            class="btn-primary"
+                            invisible="state not in ['in_queue', 'on_call', 'skip']"/>
+                    <button name="queue_skip"
+                            type="object"
+                            string="Skip"
+                            invisible="state != 'on_call'"/>
+                    <button name="queue_done"
+                            type="object"
+                            string="Done"
+                            class="btn-success"
+                            invisible="state != 'on_call'"/>
+                    <button name="queue_cancel"
+                            type="object"
+                            string="Cancel"
+                            confirm="Cancel this queue entry?"
+                            invisible="state in ['done', 'cancel']"/>
+                    <field name="state" widget="statusbar" statusbar_visible="in_queue,on_call,skip,done,cancel"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="queue_channel_id" options="{'no_create': True}"/>
+                            <field name="queue_number"/>
+                            <field name="queue_room" invisible="not with_room"/>
+                            <field name="with_room" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="called_at" readonly="1"/>
+                            <field name="completed_at" readonly="1"/>
+                            <field name="company_id" groups="base.group_multi_company" readonly="1"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_queue_screen_record" model="ir.actions.act_window">
+        <field name="name">Queue Operations</field>
+        <field name="res_model">queue.screen.record</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="queue_record_view_search"/>
+        <field name="context">{'search_default_active': 1}</field>
+        <field name="path">queue-operations</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create the next queue entry</p>
+            <p>Choose one of your assigned channels, then call the entry when ready.</p>
         </field>
     </record>
 </odoo>
