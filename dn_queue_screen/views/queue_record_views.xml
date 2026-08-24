@@ -93,7 +93,7 @@
                     <group>
                         <group>
                             <field name="queue_channel_id" options="{'no_create': True}"/>
-                            <field name="queue_number"/>
+                            <field name="queue_number" readonly="1"/>
                             <field name="queue_room" invisible="not with_room"/>
                             <field name="with_room" invisible="1"/>
                         </group>

@@ -6,6 +6,12 @@
 clinics, hospitals, and other organizations. A queue channel represents one
 independent service flow and one public display endpoint.
 
+Each channel owns an independent, concurrency-safe number sequence. The server
+assigns the next number when an operator creates an entry. Administrators may
+provide numbers during controlled data imports; doing so advances the sequence
+past the imported number. Ordinary operators cannot choose or replace queue
+numbers.
+
 ## Canonical architecture
 
 The supported display is the OWL application in

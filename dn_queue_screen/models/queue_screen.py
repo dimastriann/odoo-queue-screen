@@ -52,10 +52,50 @@ class QueueChannelRecord(models.Model):
         readonly=True,
     )
     with_room = fields.Boolean(related="queue_channel_id.with_room", store=True)
-    queue_number = fields.Integer(required=True, index=True)
+    queue_number = fields.Integer(required=True, index=True, readonly=True)
     queue_room = fields.Integer()
     called_at = fields.Datetime(readonly=True, copy=False)
     completed_at = fields.Datetime(readonly=True, copy=False)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        """Allocate queue numbers server-side unless a manager imports one."""
+        is_manager = self.env.su or self.env.user.has_group(
+            "dn_queue_screen.group_queue_screen_manager",
+        )
+        prepared_vals_list = []
+        manually_numbered_channels = self.env["queue.screen.channel"]
+        for vals in vals_list:
+            prepared_vals = dict(vals)
+            channel = self.env["queue.screen.channel"].browse(
+                prepared_vals.get("queue_channel_id"),
+            )
+            if "queue_number" in prepared_vals:
+                if not is_manager:
+                    raise AccessError(
+                        self.env._(
+                            "Only Queue Screen administrators can assign queue "
+                            "numbers manually.",
+                        ),
+                    )
+                manually_numbered_channels |= channel
+            else:
+                prepared_vals["queue_number"] = channel._next_queue_number()
+            prepared_vals_list.append(prepared_vals)
+        records = super().create(prepared_vals_list)
+        for channel in manually_numbered_channels:
+            highest_number = max(
+                records.filtered(
+                    lambda record, current_channel=channel: (
+                        record.queue_channel_id == current_channel
+                    ),
+                ).mapped("queue_number"),
+                default=0,
+            )
+            sequence = channel.queue_sequence_id.sudo()
+            if sequence.number_next_actual <= highest_number:
+                sequence.number_next_actual = highest_number + 1
+        return records
 
     @api.depends(
         "queue_number",

@@ -1,12 +1,15 @@
 """Tests for queue channel validation and queue record transitions."""
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
 from psycopg2 import IntegrityError
 
-from odoo import fields
+from odoo import SUPERUSER_ID, api, fields
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.tests import TransactionCase, tagged
+from odoo.modules.registry import Registry
+from odoo.tests import BaseCase, TransactionCase, get_db_name, tagged
 
 
 @tagged("post_install", "-at_install")
@@ -61,6 +64,40 @@ class TestQueueModels(TransactionCase):
 
     def test_queue_name_uses_channel_format(self):
         self.assertEqual(self.queue.name, "A001")
+
+    def test_queue_number_is_allocated_automatically(self):
+        records = self.env["queue.screen.record"].create(
+            [
+                {"queue_channel_id": self.channel.id},
+                {"queue_channel_id": self.channel.id},
+            ],
+        )
+
+        self.assertEqual(records.mapped("queue_number"), [2, 3])
+        self.assertEqual(records.mapped("name"), ["A002", "A003"])
+
+    def test_each_channel_has_an_independent_sequence(self):
+        other_channel = self.env["queue.screen.channel"].create(
+            {"name": "Pharmacy", "queue_prefix": "P"},
+        )
+
+        record = self.env["queue.screen.record"].create(
+            {"queue_channel_id": other_channel.id},
+        )
+
+        self.assertEqual(record.queue_number, 1)
+        self.assertEqual(record.name, "P001")
+
+    def test_manager_import_advances_automatic_sequence(self):
+        imported_record = self.env["queue.screen.record"].create(
+            {"queue_channel_id": self.channel.id, "queue_number": 10},
+        )
+        automatic_record = self.env["queue.screen.record"].create(
+            {"queue_channel_id": self.channel.id},
+        )
+
+        self.assertEqual(imported_record.queue_number, 10)
+        self.assertEqual(automatic_record.queue_number, 11)
 
     def test_queue_number_must_be_positive(self):
         with self.assertRaises(IntegrityError), self.cr.savepoint():
@@ -231,7 +268,6 @@ class TestQueueModels(TransactionCase):
             .create(
                 {
                     "queue_channel_id": self.channel.id,
-                    "queue_number": 10,
                 },
             )
         )
@@ -249,7 +285,21 @@ class TestQueueModels(TransactionCase):
             self.env["queue.screen.record"].with_user(assigned_operator).create(
                 {
                     "queue_channel_id": self.channel.id,
-                    "queue_number": 11,
+                },
+            )
+
+    def test_operator_cannot_assign_queue_number_manually(self):
+        assigned_operator = self._create_queue_user(
+            "Automatic Number Operator",
+            "dn_queue_screen.group_queue_screen_operator",
+        )
+        self.channel.responsible_ids = [(4, assigned_operator.id)]
+
+        with self.assertRaises(AccessError):
+            self.env["queue.screen.record"].with_user(assigned_operator).create(
+                {
+                    "queue_channel_id": self.channel.id,
+                    "queue_number": 20,
                 },
             )
 
@@ -262,3 +312,47 @@ class TestQueueModels(TransactionCase):
 
         self.assertTrue(manager_channel.write({"name": "Managed Clinic"}))
         self.assertTrue(manager_channel.action_regenerate_access_token())
+
+
+@tagged("post_install", "-at_install")
+class TestQueueNumberConcurrency(BaseCase):
+    """Verify independent transactions cannot receive the same queue number."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.registry = Registry(get_db_name())
+        with cls.registry.cursor() as cr:
+            env = api.Environment(cr, SUPERUSER_ID, {})
+            cls.channel_id = env["queue.screen.channel"].create(
+                {"name": "Concurrent Queue"},
+            ).id
+
+    @classmethod
+    def tearDownClass(cls):
+        with cls.registry.cursor() as cr:
+            env = api.Environment(cr, SUPERUSER_ID, {})
+            env["queue.screen.channel"].browse(cls.channel_id).unlink()
+        super().tearDownClass()
+
+    def test_concurrent_queue_creation_allocates_unique_numbers(self):
+        barrier = threading.Barrier(2)
+
+        def create_queue():
+            with self.registry.cursor() as cr:
+                env = api.Environment(cr, SUPERUSER_ID, {})
+                barrier.wait(timeout=5)
+                return env["queue.screen.record"].create(
+                    {"queue_channel_id": self.channel_id},
+                ).queue_number
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            numbers = [
+                future.result(timeout=10)
+                for future in [
+                    executor.submit(create_queue),
+                    executor.submit(create_queue),
+                ]
+            ]
+
+        self.assertEqual(sorted(numbers), [1, 2])

@@ -38,6 +38,13 @@ class QueueScreenChannel(models.Model):
         copy=False,
         readonly=True,
     )
+    queue_sequence_id = fields.Many2one(
+        comodel_name="ir.sequence",
+        string="Queue Number Sequence",
+        readonly=True,
+        copy=False,
+        ondelete="restrict",
+    )
     active = fields.Boolean(default=True)
     queue_record_lines = fields.One2many(
         comodel_name="queue.screen.record",
@@ -94,6 +101,60 @@ class QueueScreenChannel(models.Model):
     )
     # Audio Config
     # with_audio_call = fields.Boolean(default=True)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        """Create an independent, concurrency-safe number sequence per channel."""
+        prepared_vals_list = []
+        for vals in vals_list:
+            prepared_vals = dict(vals)
+            if not self.env.su or not prepared_vals.get("queue_sequence_id"):
+                company_id = prepared_vals.get("company_id") or self.env.company.id
+                sequence = self.env["ir.sequence"].sudo().create(
+                    {
+                        "name": self.env._(
+                            "Queue Screen - %(channel)s",
+                            channel=prepared_vals.get("name") or self.env._("New"),
+                        ),
+                        "implementation": "no_gap",
+                        "padding": 0,
+                        "company_id": company_id,
+                    },
+                )
+                prepared_vals["queue_sequence_id"] = sequence.id
+            prepared_vals_list.append(prepared_vals)
+        return super().create(prepared_vals_list)
+
+    def write(self, vals):
+        if "queue_sequence_id" in vals and not self.env.su:
+            raise AccessError(
+                self.env._("Queue number sequences cannot be reassigned manually."),
+            )
+        result = super().write(vals)
+        if {"name", "company_id"}.intersection(vals):
+            for channel in self:
+                channel.queue_sequence_id.sudo().write(
+                    {
+                        "name": self.env._(
+                            "Queue Screen - %(channel)s",
+                            channel=channel.name,
+                        ),
+                        "company_id": channel.company_id.id,
+                    },
+                )
+        return result
+
+    def unlink(self):
+        sequences = self.queue_sequence_id.sudo()
+        result = super().unlink()
+        sequences.unlink()
+        return result
+
+    def _next_queue_number(self):
+        """Return the next number from this channel's private sequence."""
+        self.ensure_one()
+        self._check_responsible_user()
+        return int(self.queue_sequence_id.sudo().next_by_id())
 
     def action_open_queue_screen(self):
         self.ensure_one()
