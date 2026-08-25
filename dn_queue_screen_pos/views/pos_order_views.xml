@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="pos_order_view_form_queue_screen" model="ir.ui.view">
+        <field name="name">pos.order.form.queue.screen</field>
+        <field name="model">pos.order</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_pos_form"/>
+        <field name="arch" type="xml">
+            <field name="pos_reference" position="after">
+                <field name="queue_record_id" readonly="1"/>
+            </field>
+        </field>
+    </record>
+</odoo>

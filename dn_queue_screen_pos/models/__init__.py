@@ -1,1 +1,1 @@
-from . import pos_config, res_config_settings
+from . import pos_config, pos_order, res_config_settings
