@@ -1,5 +1,7 @@
 """Tests for Point of Sale queue configuration."""
 
+from unittest.mock import patch
+
 from psycopg2 import IntegrityError
 
 from odoo.exceptions import UserError, ValidationError
@@ -24,6 +26,9 @@ class TestPosQueueConfiguration(TransactionCase):
                 "name": "Queue POS Session",
                 "config_id": cls.pos_config.id,
             },
+        )
+        cls.customer = cls.env["res.partner"].create(
+            {"name": "POS Queue Customer"},
         )
 
     def test_module_fields_and_roles_are_installed(self):
@@ -109,6 +114,8 @@ class TestPosQueueConfiguration(TransactionCase):
             "company_id": self.env.company.id,
             "config_id": self.pos_config.id,
             "session_id": self.pos_session.id,
+            "partner_id": self.customer.id,
+            "pos_reference": "POS/QUEUE/0001",
             "amount_tax": 0,
             "amount_total": 10,
             "amount_paid": 10,
@@ -185,3 +192,84 @@ class TestPosQueueConfiguration(TransactionCase):
         order.action_pos_order_paid()
 
         self.assertFalse(order.queue_record_id)
+
+    def test_authorized_operator_fulfills_pos_queue(self):
+        self.pos_config.write(
+            {
+                "queue_screen_enabled": True,
+                "queue_channel_id": self.channel.id,
+            },
+        )
+        order = self._create_order()
+        order.action_pos_order_paid()
+        operator = self.env["res.users"].create(
+            {
+                "name": "POS Queue Fulfillment Operator",
+                "login": "pos-queue-fulfillment-operator",
+                "company_id": self.env.company.id,
+                "company_ids": [(6, 0, [self.env.company.id])],
+                "group_ids": [
+                    (
+                        6,
+                        0,
+                        [
+                            self.env.ref(
+                                "dn_queue_screen_pos.group_queue_screen_pos_operator",
+                            ).id,
+                        ],
+                    ),
+                ],
+            },
+        )
+        self.channel.responsible_ids = [(4, operator.id)]
+        queue = order.queue_record_id.with_user(operator)
+
+        with patch.object(
+            type(self.channel),
+            "_screen_notify",
+            autospec=True,
+            return_value=None,
+        ):
+            queue.queue_room = 4
+            queue.queue_call()
+            queue.queue_skip()
+            queue.queue_call()
+            queue.queue_done()
+
+        self.assertEqual(queue.state, "done")
+        self.assertEqual(queue.queue_room, 4)
+        self.assertEqual(queue.pos_order_id, order)
+        self.assertEqual(queue.pos_reference, order.pos_reference)
+        self.assertEqual(queue.pos_customer_id, self.customer)
+        self.assertEqual(queue.pos_amount_total, order.amount_total)
+
+    def test_cancelled_order_does_not_create_queue(self):
+        self.pos_config.write(
+            {
+                "queue_screen_enabled": True,
+                "queue_channel_id": self.channel.id,
+            },
+        )
+        order = self._create_order()
+        order.state = "cancel"
+        order._ensure_queue_record()
+
+        self.assertFalse(order.queue_record_id)
+
+    def test_paid_refund_does_not_create_queue(self):
+        self.pos_config.write(
+            {
+                "queue_screen_enabled": True,
+                "queue_channel_id": self.channel.id,
+            },
+        )
+        refund = self._create_order(
+            name="POS Queue Refund",
+            is_refund=True,
+            amount_total=-10,
+            amount_paid=-10,
+        )
+
+        refund.action_pos_order_paid()
+
+        self.assertFalse(refund.queue_record_id)

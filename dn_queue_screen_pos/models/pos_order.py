@@ -97,6 +97,28 @@ class QueueScreenRecord(models.Model):
         index=True,
         ondelete="restrict",
     )
+    pos_reference = fields.Char(
+        string="POS Receipt",
+        related="pos_order_id.pos_reference",
+        groups="dn_queue_screen_pos.group_queue_screen_pos_operator",
+    )
+    pos_customer_id = fields.Many2one(
+        comodel_name="res.partner",
+        string="Customer",
+        related="pos_order_id.partner_id",
+        groups="dn_queue_screen_pos.group_queue_screen_pos_operator",
+    )
+    pos_currency_id = fields.Many2one(
+        comodel_name="res.currency",
+        related="pos_order_id.currency_id",
+        groups="dn_queue_screen_pos.group_queue_screen_pos_operator",
+    )
+    pos_amount_total = fields.Monetary(
+        string="Order Total",
+        related="pos_order_id.amount_total",
+        currency_field="pos_currency_id",
+        groups="dn_queue_screen_pos.group_queue_screen_pos_operator",
+    )
 
     _unique_pos_order = models.Constraint(
         "UNIQUE(pos_order_id)",

@@ -1,7 +1,7 @@
 {
     "name": "Queue Screen - Point of Sale",
     "summary": "Configure queue channels for Point of Sale",
-    "version": "19.0.3.0.0",
+    "version": "19.0.4.0.0",
     "category": "Sales/Point of Sale",
     "author": "dimastriann",
     "website": "https://github.com/dimastriann/odoo-queue-screen",
@@ -11,6 +11,7 @@
         "security/queue_screen_pos_security.xml",
         "views/pos_config_views.xml",
         "views/pos_order_views.xml",
+        "views/queue_record_views.xml",
     ],
     "assets": {
         "point_of_sale._assets_pos": [

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="queue_record_view_list_pos" model="ir.ui.view">
+        <field name="name">queue.screen.record.list.pos</field>
+        <field name="model">queue.screen.record</field>
+        <field name="inherit_id" ref="dn_queue_screen.queue_record_view_list"/>
+        <field name="arch" type="xml">
+            <field name="queue_channel_id" position="after">
+                <field name="pos_order_id"
+                       string="POS Order"
+                       optional="show"
+                       groups="dn_queue_screen_pos.group_queue_screen_pos_operator"/>
+                <field name="pos_reference"
+                       optional="hide"
+                       groups="dn_queue_screen_pos.group_queue_screen_pos_operator"/>
+            </field>
+            <field name="queue_room" position="attributes">
+                <attribute name="string">Collection Counter</attribute>
+            </field>
+        </field>
+    </record>
+
+    <record id="queue_record_view_form_pos" model="ir.ui.view">
+        <field name="name">queue.screen.record.form.pos</field>
+        <field name="model">queue.screen.record</field>
+        <field name="inherit_id" ref="dn_queue_screen.queue_record_view_form"/>
+        <field name="arch" type="xml">
+            <field name="queue_room" position="attributes">
+                <attribute name="string">Collection Counter</attribute>
+            </field>
+            <field name="completed_at" position="after">
+                <field name="pos_order_id"
+                       string="POS Order"
+                       groups="dn_queue_screen_pos.group_queue_screen_pos_operator"/>
+                <field name="pos_reference"
+                       groups="dn_queue_screen_pos.group_queue_screen_pos_operator"/>
+                <field name="pos_customer_id"
+                       groups="dn_queue_screen_pos.group_queue_screen_pos_operator"/>
+                <field name="pos_currency_id"
+                       invisible="1"
+                       groups="dn_queue_screen_pos.group_queue_screen_pos_operator"/>
+                <field name="pos_amount_total"
+                       groups="dn_queue_screen_pos.group_queue_screen_pos_operator"/>
+            </field>
+        </field>
+    </record>
+</odoo>
