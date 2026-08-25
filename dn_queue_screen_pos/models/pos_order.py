@@ -15,6 +15,16 @@ class PosOrder(models.Model):
         compute="_compute_queue_record_id",
         compute_sudo=True,
     )
+    queue_number = fields.Integer(
+        string="Queue Number",
+        compute="_compute_queue_record_id",
+        compute_sudo=True,
+    )
+    queue_name = fields.Char(
+        string="Queue Ticket",
+        compute="_compute_queue_record_id",
+        compute_sudo=True,
+    )
 
     @api.depends("state")
     def _compute_queue_record_id(self):
@@ -27,7 +37,10 @@ class PosOrder(models.Model):
         )
         queues_by_order = {queue.pos_order_id.id: queue for queue in queues}
         for order in self:
-            order.queue_record_id = queues_by_order.get(order.id)
+            queue = queues_by_order.get(order.id)
+            order.queue_record_id = queue
+            order.queue_number = queue.queue_number if queue else 0
+            order.queue_name = queue.name if queue else False
 
     def action_pos_order_paid(self):
         result = super().action_pos_order_paid()

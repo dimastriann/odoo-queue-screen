@@ -132,6 +132,12 @@ class TestPosQueueConfiguration(TransactionCase):
         self.assertTrue(order.queue_record_id)
         self.assertEqual(order.queue_record_id.pos_order_id, order)
         self.assertEqual(order.queue_record_id.queue_channel_id, self.channel)
+        self.assertEqual(order.queue_number, order.queue_record_id.queue_number)
+        self.assertEqual(order.queue_name, order.queue_record_id.name)
+
+        loaded_order = order._load_pos_data_read(order, self.pos_config)[0]
+        self.assertEqual(loaded_order["queue_number"], order.queue_number)
+        self.assertEqual(loaded_order["queue_name"], order.queue_name)
 
     def test_paid_order_queue_creation_is_idempotent(self):
         self.pos_config.write(
