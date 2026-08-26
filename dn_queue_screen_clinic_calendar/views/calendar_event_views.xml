@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="calendar_event_view_form_clinic" model="ir.ui.view">
+        <field name="name">calendar.event.view.form.clinic.queue</field>
+        <field name="model">calendar.event</field>
+        <field name="inherit_id" ref="calendar.view_calendar_event_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form/header" position="inside">
+                <button name="action_clinic_checkin" type="object" string="Clinic Check-in"
+                        class="btn-primary"
+                        groups="dn_queue_screen_clinic.group_queue_screen_clinic_operator"
+                        invisible="not clinic_patient_id or not clinic_service_point_id or clinic_checkin_id"/>
+            </xpath>
+            <xpath expr="//field[@name='location']" position="after">
+                <field name="clinic_patient_id"
+                       groups="dn_queue_screen_clinic.group_queue_screen_clinic_operator"/>
+                <field name="clinic_service_point_id"
+                       groups="dn_queue_screen_clinic.group_queue_screen_clinic_operator"
+                       options="{'no_create': True}"/>
+                <field name="clinic_checkin_id"
+                       groups="dn_queue_screen_clinic.group_queue_screen_clinic_operator"
+                       invisible="not clinic_checkin_id"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

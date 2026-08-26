@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="clinic_checkin_view_form_appointment" model="ir.ui.view">
+        <field name="name">clinic.queue.checkin.view.form.appointment</field>
+        <field name="model">clinic.queue.checkin</field>
+        <field name="inherit_id" ref="dn_queue_screen_clinic.clinic_checkin_view_form"/>
+        <field name="arch" type="xml">
+            <field name="visit_id" position="after">
+                <field name="appointment_id"
+                       groups="dn_queue_screen_clinic.group_queue_screen_clinic_operator"
+                       invisible="not appointment_id"/>
+            </field>
+        </field>
+    </record>
+</odoo>
