@@ -8,6 +8,7 @@
                 <field name="queue_name"/>
                 <field name="patient_id"/>
                 <field name="service_point_id"/>
+                <field name="visit_id" optional="show"/>
                 <field name="practitioner_id"/>
                 <field name="consultation_room" optional="show"/>
                 <field name="checked_in_at"/>
@@ -33,6 +34,9 @@
                     <button name="action_queue_cancel" type="object" string="Cancel"
                             confirm="Cancel this patient queue entry?"
                             invisible="queue_state in ['done', 'cancel']"/>
+                    <button name="action_route" type="object" string="Route Patient"
+                            class="btn-primary"
+                            invisible="queue_state != 'done' or not route_service_point_id"/>
                     <field name="queue_state" widget="statusbar"
                            statusbar_visible="in_queue,on_call,skip,done,cancel"/>
                 </header>
@@ -45,8 +49,13 @@
                         <group>
                             <field name="patient_id" readonly="queue_record_id"/>
                             <field name="service_point_id" readonly="queue_record_id"/>
+                            <field name="visit_id" readonly="1"/>
+                            <field name="previous_checkin_id" readonly="1" invisible="not previous_checkin_id"/>
                             <field name="practitioner_id" options="{'no_create': True}"/>
                             <field name="consultation_room"/>
+                            <field name="route_service_point_id"
+                                   options="{'no_create': True}"
+                                   invisible="queue_state != 'done'"/>
                         </group>
                         <group>
                             <field name="checked_in_at"/>

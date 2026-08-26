@@ -50,5 +50,22 @@
             <field name="domain_force">[(1, '=', 1)]</field>
             <field name="groups" eval="[(4, ref('group_queue_screen_clinic_manager'))]"/>
         </record>
+        <record id="clinic_visit_company_rule" model="ir.rule">
+            <field name="name">Clinic visits: allowed companies</field>
+            <field name="model_id" ref="model_clinic_queue_visit"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        </record>
+        <record id="clinic_visit_operator_rule" model="ir.rule">
+            <field name="name">Clinic visits: assigned operator</field>
+            <field name="model_id" ref="model_clinic_queue_visit"/>
+            <field name="domain_force">[('checkin_ids.service_point_id.queue_channel_id.responsible_ids', 'in', [user.id])]</field>
+            <field name="groups" eval="[(4, ref('group_queue_screen_clinic_operator'))]"/>
+        </record>
+        <record id="clinic_visit_manager_rule" model="ir.rule">
+            <field name="name">Clinic visits: administrator access</field>
+            <field name="model_id" ref="model_clinic_queue_visit"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('group_queue_screen_clinic_manager'))]"/>
+        </record>
     </data>
 </odoo>

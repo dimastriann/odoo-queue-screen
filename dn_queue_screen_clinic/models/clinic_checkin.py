@@ -46,6 +46,23 @@ class ClinicQueueCheckin(models.Model):
         default=fields.Datetime.now,
         index=True,
     )
+    visit_id = fields.Many2one(
+        comodel_name="clinic.queue.visit",
+        string="Clinic Visit",
+        required=True,
+        readonly=True,
+        copy=False,
+        ondelete="restrict",
+        index=True,
+    )
+    previous_checkin_id = fields.Many2one(
+        comodel_name="clinic.queue.checkin",
+        string="Previous Queue Stage",
+        readonly=True,
+        copy=False,
+        ondelete="restrict",
+        index=True,
+    )
     queue_state = fields.Selection(
         related="queue_record_id.state",
         string="Queue Status",
@@ -65,6 +82,12 @@ class ClinicQueueCheckin(models.Model):
         related="queue_record_id.queue_room",
         string="Consultation Room",
         readonly=False,
+    )
+    route_service_point_id = fields.Many2one(
+        comodel_name="clinic.queue.service.point",
+        string="Route to Service Point",
+        check_company=True,
+        domain="[('company_id', '=', company_id), ('id', '!=', service_point_id)]",
     )
 
     _queue_record_unique = models.Constraint(
@@ -95,12 +118,28 @@ class ClinicQueueCheckin(models.Model):
                         "A valid patient and clinic service point are required.",
                     ),
                 )
+            visit = self.env["clinic.queue.visit"].browse(vals.get("visit_id")).exists()
+            if visit and not (
+                self.env.su or self.env.context.get("clinic_queue_routing")
+            ):
+                raise ValidationError(
+                    self.env._("Queue stages can be linked to visits only by routing."),
+                )
             service_point.check_access("read")
             service_point.queue_channel_id._check_responsible_user()
             if patient.company_id and patient.company_id != service_point.company_id:
                 raise ValidationError(
                     self.env._(
                         "The patient must be shared or belong to the service point company.",
+                    ),
+                )
+            if visit and (
+                visit.patient_id != patient
+                or visit.company_id != service_point.company_id
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "The routed stage must keep the visit patient and company.",
                     ),
                 )
 
@@ -125,7 +164,22 @@ class ClinicQueueCheckin(models.Model):
             queue_record = self.env["queue.screen.record"].create(
                 {"queue_channel_id": service_point.queue_channel_id.id},
             )
-            prepared_vals = dict(vals, queue_record_id=queue_record.id)
+            if not visit:
+                visit = (
+                    self.env["clinic.queue.visit"]
+                    .sudo()
+                    .create(
+                        {
+                            "patient_id": patient.id,
+                            "company_id": service_point.company_id.id,
+                        },
+                    )
+                )
+            prepared_vals = dict(
+                vals,
+                queue_record_id=queue_record.id,
+                visit_id=visit.id,
+            )
             records |= super().create(prepared_vals)
         return records
 
@@ -144,6 +198,8 @@ class ClinicQueueCheckin(models.Model):
             "company_id",
             "queue_record_id",
             "checked_in_at",
+            "visit_id",
+            "previous_checkin_id",
         }
         if immutable_fields.intersection(vals) and not self.env.su:
             raise AccessError(
@@ -152,7 +208,11 @@ class ClinicQueueCheckin(models.Model):
         is_manager = self.env.user.has_group(
             "dn_queue_screen_clinic.group_queue_screen_clinic_manager",
         )
-        operator_fields = {"practitioner_id", "consultation_room"}
+        operator_fields = {
+            "practitioner_id",
+            "consultation_room",
+            "route_service_point_id",
+        }
         if not self.env.su and not is_manager and set(vals).difference(operator_fields):
             raise AccessError(
                 self.env._(
@@ -196,3 +256,65 @@ class ClinicQueueCheckin(models.Model):
 
     def action_queue_cancel(self):
         return self.mapped("queue_record_id").queue_cancel()
+
+    def action_route(self):
+        self.ensure_one()
+        if not self.route_service_point_id:
+            raise ValidationError(self.env._("Select a destination service point."))
+        routed_checkin = self.action_route_to_service_point(
+            self.route_service_point_id,
+        )
+        self.route_service_point_id = False
+        return {
+            "type": "ir.actions.act_window",
+            "res_model": "clinic.queue.checkin",
+            "res_id": routed_checkin.id,
+            "view_mode": "form",
+            "target": "current",
+        }
+
+    def action_route_to_service_point(self, service_point):
+        """Create a new queue stage without reusing the completed public ticket."""
+        self.ensure_one()
+        service_point = service_point.exists()
+        if not service_point:
+            raise ValidationError(
+                self.env._("Select a valid destination service point."),
+            )
+        service_point.ensure_one()
+        self.check_access("read")
+        service_point.check_access("read")
+        if self.queue_state != "done":
+            raise ValidationError(
+                self.env._("Complete the current queue stage before routing."),
+            )
+        if service_point.company_id != self.company_id:
+            raise ValidationError(
+                self.env._("Patients cannot be routed across companies."),
+            )
+
+        self.env.cr.execute(
+            "SELECT pg_advisory_xact_lock(%s, %s)",
+            [-2_147_483_647, self.visit_id.id],
+        )
+        stages = self.visit_id.checkin_ids
+        stages.invalidate_recordset(["queue_state", "service_point_id"])
+        if stages.filtered(
+            lambda stage: stage.queue_state in {"in_queue", "on_call", "skip"},
+        ):
+            raise ValidationError(
+                self.env._("The clinic visit already has an active queue stage."),
+            )
+        if service_point in stages.service_point_id:
+            raise ValidationError(
+                self.env._("A clinic visit cannot return to an earlier service point."),
+            )
+
+        return self.with_context(clinic_queue_routing=True).create(
+            {
+                "patient_id": self.patient_id.id,
+                "service_point_id": service_point.id,
+                "visit_id": self.visit_id.id,
+                "previous_checkin_id": self.id,
+            },
+        )

@@ -346,3 +346,127 @@ class TestClinicQueueConfiguration(TransactionCase):
         visible = self.env["clinic.queue.checkin"].with_user(operator).search([])
 
         self.assertNotIn(checkin, visible)
+
+    def _complete_checkin(self, checkin):
+        with patch.object(
+            type(checkin.service_point_id.queue_channel_id),
+            "_screen_notify",
+            autospec=True,
+            return_value=None,
+        ):
+            checkin.action_queue_call()
+            checkin.action_queue_done()
+
+    def _create_route_destination(self, name, operator=None, company=None):
+        company = company or self.company
+        values = {"name": f"{name} Queue", "company_id": company.id}
+        if operator:
+            values["responsible_ids"] = [(6, 0, [operator.id])]
+        channel = self.env["queue.screen.channel"].with_company(company).create(values)
+        return (
+            self.env["clinic.queue.service.point"]
+            .with_company(company)
+            .create(
+                {
+                    "name": name,
+                    "company_id": company.id,
+                    "queue_channel_id": channel.id,
+                },
+            )
+        )
+
+    def test_completed_stage_routes_to_distinct_audited_queue(self):
+        destination = self._create_route_destination("Consultation")
+        first_stage = self.env["clinic.queue.checkin"].create(
+            {
+                "patient_id": self.patient.id,
+                "service_point_id": self.service_point.id,
+            },
+        )
+        self._complete_checkin(first_stage)
+
+        second_stage = first_stage.action_route_to_service_point(destination)
+
+        self.assertEqual(second_stage.visit_id, first_stage.visit_id)
+        self.assertEqual(second_stage.previous_checkin_id, first_stage)
+        self.assertEqual(second_stage.patient_id, self.patient)
+        self.assertNotEqual(second_stage.queue_record_id, first_stage.queue_record_id)
+        self.assertNotEqual(
+            second_stage.queue_record_id.queue_channel_id,
+            first_stage.queue_record_id.queue_channel_id,
+        )
+        self.assertEqual(
+            first_stage.visit_id.checkin_ids,
+            first_stage | second_stage,
+        )
+
+    def test_routing_rejects_service_point_loop(self):
+        destination = self._create_route_destination("Laboratory")
+        first_stage = self.env["clinic.queue.checkin"].create(
+            {
+                "patient_id": self.patient.id,
+                "service_point_id": self.service_point.id,
+            },
+        )
+        self._complete_checkin(first_stage)
+        second_stage = first_stage.action_route_to_service_point(destination)
+        self._complete_checkin(second_stage)
+
+        with self.assertRaises(ValidationError):
+            second_stage.action_route_to_service_point(self.service_point)
+
+    def test_routing_rejects_second_active_stage(self):
+        destination = self._create_route_destination("Cashier")
+        another_destination = self._create_route_destination("Pharmacy")
+        first_stage = self.env["clinic.queue.checkin"].create(
+            {
+                "patient_id": self.patient.id,
+                "service_point_id": self.service_point.id,
+            },
+        )
+        self._complete_checkin(first_stage)
+        first_stage.action_route_to_service_point(destination)
+
+        with self.assertRaises(ValidationError):
+            first_stage.action_route_to_service_point(another_destination)
+
+    def test_routing_rejects_cross_company_destination(self):
+        other_company = self.env["res.company"].create({"name": "Routing Clinic"})
+        self.env.user.company_ids = [(4, other_company.id)]
+        destination = self._create_route_destination(
+            "Remote Laboratory",
+            company=other_company,
+        )
+        first_stage = self.env["clinic.queue.checkin"].create(
+            {
+                "patient_id": self.patient.id,
+                "service_point_id": self.service_point.id,
+            },
+        )
+        self._complete_checkin(first_stage)
+
+        with self.assertRaises(ValidationError):
+            first_stage.action_route_to_service_point(destination)
+
+    def test_operator_must_be_assigned_to_route_destination(self):
+        operator = self._create_user(
+            "Routing Operator",
+            "clinic-routing-operator",
+            self.env.ref("dn_queue_screen_clinic.group_queue_screen_clinic_operator"),
+        )
+        self.channel.responsible_ids = [(4, operator.id)]
+        destination = self._create_route_destination("Restricted Pharmacy")
+        first_stage = (
+            self.env["clinic.queue.checkin"]
+            .with_user(operator)
+            .create(
+                {
+                    "patient_id": self.patient.id,
+                    "service_point_id": self.service_point.id,
+                },
+            )
+        )
+        self._complete_checkin(first_stage)
+
+        with self.assertRaises(AccessError):
+            first_stage.action_route_to_service_point(destination)
