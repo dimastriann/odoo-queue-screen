@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="clinic_service_point_view_list" model="ir.ui.view">
+        <field name="name">clinic.queue.service.point.view.list</field>
+        <field name="model">clinic.queue.service.point</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="queue_channel_id"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="active" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="clinic_service_point_view_form" model="ir.ui.view">
+        <field name="name">clinic.queue.service.point.view.form</field>
+        <field name="model">clinic.queue.service.point</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <widget name="web_ribbon" invisible="active" title="Archived" bg_color="text-bg-danger"/>
+                    <div class="oe_title"><label for="name"/><h1><field name="name"/></h1></div>
+                    <group>
+                        <field name="queue_channel_id"/>
+                        <field name="company_id" groups="base.group_multi_company"/>
+                        <field name="active" invisible="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_clinic_service_point" model="ir.actions.act_window">
+        <field name="name">Clinic Service Points</field>
+        <field name="res_model">clinic.queue.service.point</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>
