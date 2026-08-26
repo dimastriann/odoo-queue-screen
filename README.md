@@ -22,6 +22,9 @@ and revocable public URL.
 The canonical lifecycle and security behavior are documented in
 [Queue Screen Workflow](docs/queue_workflow.md).
 
+The optional Point of Sale integration is documented in
+[Point of Sale Queue Integration](docs/pos_integration.md).
+
 ## Requirements
 
 - Odoo 19.0
@@ -41,6 +44,10 @@ No external Python package is required by the module at runtime.
 2. Restart Odoo, update the Apps list, and install **Queue Screen Display**.
 3. For an existing installation, upgrade `dn_queue_screen` after deploying a
    newer version so its security records and views are updated.
+
+Install **Queue Screen - Point of Sale** (`dn_queue_screen_pos`) as well when
+paid POS orders should create collection tickets. It installs the base queue
+module and Point of Sale dependencies automatically.
 
 ## Roles
 
