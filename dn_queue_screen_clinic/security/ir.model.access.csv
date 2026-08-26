@@ -1,3 +1,5 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_clinic_service_point_operator,clinic.queue.service.point.operator,model_clinic_queue_service_point,group_queue_screen_clinic_operator,1,0,0,0
 access_clinic_service_point_manager,clinic.queue.service.point.manager,model_clinic_queue_service_point,group_queue_screen_clinic_manager,1,1,1,1
+access_clinic_checkin_operator,clinic.queue.checkin.operator,model_clinic_queue_checkin,group_queue_screen_clinic_operator,1,0,1,0
+access_clinic_checkin_manager,clinic.queue.checkin.manager,model_clinic_queue_checkin,group_queue_screen_clinic_manager,1,1,1,1

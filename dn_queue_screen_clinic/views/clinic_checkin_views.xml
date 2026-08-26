@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="clinic_checkin_view_list" model="ir.ui.view">
+        <field name="name">clinic.queue.checkin.view.list</field>
+        <field name="model">clinic.queue.checkin</field>
+        <field name="arch" type="xml">
+            <list create="1" edit="0" delete="0">
+                <field name="queue_name"/>
+                <field name="patient_id"/>
+                <field name="service_point_id"/>
+                <field name="checked_in_at"/>
+                <field name="queue_state"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+    <record id="clinic_checkin_view_form" model="ir.ui.view">
+        <field name="name">clinic.queue.checkin.view.form</field>
+        <field name="model">clinic.queue.checkin</field>
+        <field name="arch" type="xml">
+            <form create="1" edit="0" delete="0">
+                <sheet>
+                    <div class="oe_title">
+                        <label for="queue_name"/>
+                        <h1><field name="queue_name"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="patient_id"/>
+                            <field name="service_point_id"/>
+                        </group>
+                        <group>
+                            <field name="checked_in_at"/>
+                            <field name="queue_state"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <field name="queue_record_id" invisible="1"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_clinic_checkin" model="ir.actions.act_window">
+        <field name="name">Patient Check-ins</field>
+        <field name="res_model">clinic.queue.checkin</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'form_view_initial_mode': 'edit'}</field>
+    </record>
+</odoo>

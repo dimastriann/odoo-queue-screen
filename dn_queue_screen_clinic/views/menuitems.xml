@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <menuitem id="clinic_checkin_menu" name="Patient Check-ins"
+              parent="dn_queue_screen.queue_screen_menu"
+              action="action_clinic_checkin" sequence="20"
+              groups="dn_queue_screen_clinic.group_queue_screen_clinic_operator"/>
     <menuitem id="clinic_service_point_menu" name="Clinic Service Points"
               parent="dn_queue_screen.queue_config_menu"
               action="action_clinic_service_point" sequence="20"

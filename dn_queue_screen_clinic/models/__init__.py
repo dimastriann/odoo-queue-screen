@@ -1,1 +1,1 @@
-from . import clinic_service_point
+from . import clinic_checkin, clinic_service_point
