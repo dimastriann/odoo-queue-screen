@@ -4,10 +4,12 @@
         <field name="name">clinic.queue.checkin.view.list</field>
         <field name="model">clinic.queue.checkin</field>
         <field name="arch" type="xml">
-            <list create="1" edit="0" delete="0">
+            <list create="1" edit="1" delete="0">
                 <field name="queue_name"/>
                 <field name="patient_id"/>
                 <field name="service_point_id"/>
+                <field name="practitioner_id"/>
+                <field name="consultation_room" optional="show"/>
                 <field name="checked_in_at"/>
                 <field name="queue_state"/>
                 <field name="company_id" groups="base.group_multi_company"/>
@@ -18,7 +20,22 @@
         <field name="name">clinic.queue.checkin.view.form</field>
         <field name="model">clinic.queue.checkin</field>
         <field name="arch" type="xml">
-            <form create="1" edit="0" delete="0">
+            <form create="1" edit="1" delete="0">
+                <header>
+                    <button name="action_assign_to_me" type="object" string="Assign to Me"
+                            invisible="not id or practitioner_id == uid or queue_state in ['done', 'cancel']"/>
+                    <button name="action_queue_call" type="object" string="Call / Recall"
+                            class="btn-primary" invisible="queue_state not in ['in_queue', 'on_call', 'skip']"/>
+                    <button name="action_queue_skip" type="object" string="Skip"
+                            invisible="queue_state != 'on_call'"/>
+                    <button name="action_queue_done" type="object" string="Complete"
+                            class="btn-success" invisible="queue_state != 'on_call'"/>
+                    <button name="action_queue_cancel" type="object" string="Cancel"
+                            confirm="Cancel this patient queue entry?"
+                            invisible="queue_state in ['done', 'cancel']"/>
+                    <field name="queue_state" widget="statusbar"
+                           statusbar_visible="in_queue,on_call,skip,done,cancel"/>
+                </header>
                 <sheet>
                     <div class="oe_title">
                         <label for="queue_name"/>
@@ -26,12 +43,13 @@
                     </div>
                     <group>
                         <group>
-                            <field name="patient_id"/>
-                            <field name="service_point_id"/>
+                            <field name="patient_id" readonly="queue_record_id"/>
+                            <field name="service_point_id" readonly="queue_record_id"/>
+                            <field name="practitioner_id" options="{'no_create': True}"/>
+                            <field name="consultation_room"/>
                         </group>
                         <group>
                             <field name="checked_in_at"/>
-                            <field name="queue_state"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                     </group>
