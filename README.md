@@ -25,6 +25,9 @@ The canonical lifecycle and security behavior are documented in
 The optional Point of Sale integration is documented in
 [Point of Sale Queue Integration](docs/pos_integration.md).
 
+Clinic check-in, consultation, routing, and optional appointments are
+documented in [Clinic Queue Integration](docs/clinic_integration.md).
+
 ## Requirements
 
 - Odoo 19.0
@@ -48,6 +51,11 @@ No external Python package is required by the module at runtime.
 Install **Queue Screen - Point of Sale** (`dn_queue_screen_pos`) as well when
 paid POS orders should create collection tickets. It installs the base queue
 module and Point of Sale dependencies automatically.
+
+Install **Queue Screen - Clinic** (`dn_queue_screen_clinic`) for patient-flow
+queues. Install **Queue Screen - Clinic Appointments**
+(`dn_queue_screen_clinic_calendar`) only when Odoo Calendar appointments should
+support check-in; the base clinic addon does not depend on Calendar.
 
 ## Roles
 
